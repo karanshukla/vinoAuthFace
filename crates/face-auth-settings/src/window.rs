@@ -530,6 +530,12 @@ impl SettingsWindow {
                 });
             });
 
+        if let Some((tone, text)) = self.notice.clone() {
+            if widgets::toast(ctx, tone, &text) {
+                self.notice = None;
+            }
+        }
+
         self.save_settled_user_changes(ctx);
     }
 
@@ -539,12 +545,6 @@ impl SettingsWindow {
         }
         if !matches!(self.page, Page::You | Page::Face | Page::About) {
             widgets::small(ui, "Applies to everyone on this computer.");
-        }
-        if let Some((tone, text)) = self.notice.clone() {
-            ui.add_space(12.0);
-            if widgets::notice(ui, tone, &text) {
-                self.notice = None;
-            }
         }
         if !matches!(self.page, Page::You | Page::Face) {
             if let Some(e) = &self.system.unreadable {
