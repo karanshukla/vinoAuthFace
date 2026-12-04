@@ -45,11 +45,13 @@ require {
 # itself (setup.sh then leaves our rule out: two rules for one path fail the
 # load), and the greeters need this to open it. 45.27 also labels the
 # /dev/accel directory with it and grants no domain search there, so even
-# unconfined root (sudo, polkit, the user's session) can't reach the node.
+# unconfined root (sudo, polkit, the user's session) can't reach the node,
+# and udev can't relabel it at boot: an initramfs that loads intel_vpu makes
+# the node before any policy exists, and it stays device_t.
 optional {
-    require { type accelerator_device_t; }
+    require { type accelerator_device_t; type udev_t; }
     allow xdm_t accelerator_device_t:chr_file { getattr open read write ioctl map };
-    allow { xdm_t unconfined_t } accelerator_device_t:dir { getattr search open read };
+    allow { xdm_t unconfined_t udev_t } accelerator_device_t:dir { getattr search open read };
 }
 
 # /var/lib/face-auth: templates, read-only to everything confined.
