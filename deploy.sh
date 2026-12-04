@@ -446,10 +446,11 @@ ov_installed_intact() {
         && [ -z "$(ov_untracked "$OPENVINO_INSTALL_DIR")" ]
 }
 
-# secure_path drops ~/.cargo/bin under sudo, the same as for cargo.
+# secure_path drops ~/.cargo/bin and ~/.local/bin under sudo, and ovfetch may
+# be installed in either.
 find_ovfetch() {
     local bin
-    for bin in "$(command -v ovfetch 2>/dev/null)" "$ACTUAL_HOME/.cargo/bin/ovfetch"; do
+    for bin in "$(command -v ovfetch 2>/dev/null)" "$ACTUAL_HOME/.cargo/bin/ovfetch" "$ACTUAL_HOME/.local/bin/ovfetch"; do
         [ -n "$bin" ] && [ -x "$bin" ] || continue
         local have
         # As the user: ~/.cargo/bin is theirs, so root must not run what's in it.
@@ -1251,17 +1252,6 @@ rm -rf "$NPU_CACHE_DIR"
 install -d -o root -g root -m 0755 "$NPU_CACHE_DIR"
 # Before the warm-up below, so the blobs inherit the cache's label.
 command -v restorecon &>/dev/null && restorecon -R "$NPU_CACHE_DIR" 2>/dev/null || true
-# Refill it now, as root. Left empty, every lock-screen unlock would compile
-# both models on the CPU until the next sudo or polkit prompt.
-if [ "$NPU_ACTIVE" = 1 ]; then
-    step "compiling the models for the NPU"
-    if WARM="$("$BIN_DIR/vinoauthface-auth" --warm-cache 2>&1)"; then
-        ok "NPU cache" "$WARM"
-    else
-        warn "NPU cache" "Could not compile the models, so face unlock falls through to the password." \
-            "$WARM" "Check the NPU driver, and npu_device in $CONF."
-    fi
-fi
 
 # Recorded before re-securing: 1777 is the old world-writable store.
 VAR_MODE_BEFORE="$(stat -c %a "$VAR_DIR" 2>/dev/null || true)"
@@ -1324,6 +1314,20 @@ ok Store "$STORE_STATE"
 SETUP_ARGS=()
 [ -n "$LOGIN_MODE" ] && SETUP_ARGS+=("--login=$LOGIN_MODE")
 bash setup.sh "${SETUP_ARGS[@]}"
+
+# Refill the NPU cache now, as root. Left empty, every lock-screen unlock
+# would compile both models on the CPU until the next sudo or polkit prompt.
+# After setup.sh: under selinux-policy 45.27 only our policy lets root reach
+# /dev/accel.
+if [ "$NPU_ACTIVE" = 1 ]; then
+    step "compiling the models for the NPU"
+    if WARM="$("$BIN_DIR/vinoauthface-auth" --warm-cache 2>&1)"; then
+        ok "NPU cache" "$WARM"
+    else
+        warn "NPU cache" "Could not compile the models, so face unlock falls through to the password." \
+            "$WARM" "Check the NPU driver, and npu_device in $CONF."
+    fi
+fi
 
 section "Done"
 if [ -f "$VAR_DIR/$ACTUAL_USER/embeddings.bin" ]; then
