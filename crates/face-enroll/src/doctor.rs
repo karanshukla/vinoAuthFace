@@ -124,6 +124,27 @@ fn npu_check() -> Check {
     npu_verdict(accel, compiler)
 }
 
+/// Only under enforcing SELinux, and only when `matchpathcon` is there to ask.
+fn npu_label_checks() -> Vec<Check> {
+    if std::fs::read_to_string("/sys/fs/selinux/enforce").ok().as_deref().map(str::trim) != Some("1") {
+        return Vec::new();
+    }
+    let Ok(dir) = std::fs::read_dir("/dev/accel") else { return Vec::new() };
+    let mut nodes: Vec<String> = dir
+        .filter_map(Result::ok)
+        .map(|e| e.path().to_string_lossy().into_owned())
+        .filter(|p| p.starts_with("/dev/accel/accel"))
+        .collect();
+    nodes.sort();
+    nodes
+        .iter()
+        .filter_map(|node| {
+            let out = std::process::Command::new("matchpathcon").args(["-V", node]).output().ok()?;
+            Some(npu_label_verdict(node, &String::from_utf8_lossy(&out.stdout)))
+        })
+        .collect()
+}
+
 fn selinux_check() -> Check {
     let enforce = std::fs::read_to_string("/sys/fs/selinux/enforce").ok();
     let modules = (enforce.as_deref().map(str::trim) == Some("1"))
@@ -212,6 +233,7 @@ fn model_and_backend_checks(config: &FaceAuthConfig) -> Vec<Check> {
     out.push(backend_verdict(&config.backend(), &config.npu_device(), cfg!(feature = "npu"), openvino.as_deref()));
     if cfg!(feature = "npu") && config.backend() == "openvino" && config.npu_device() == "NPU" {
         out.push(npu_check());
+        out.extend(npu_label_checks());
     }
     out
 }

@@ -42,6 +42,40 @@ impl std::fmt::Display for OpenVinoMissing {
 
 impl std::error::Error for OpenVinoMissing {}
 
+/// Set, with the reason, once this process has given up on the configured
+/// OpenVINO device and compiled for the CPU instead.
+static DEVICE_FALLBACK: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Why the models run on the CPU rather than the configured device, if they do.
+pub fn device_fallback() -> Option<&'static str> {
+    DEVICE_FALLBACK.get().map(String::as_str)
+}
+
+/// Build with OpenVINO on `device`, or on its CPU plugin when that fails: the
+/// same model on another device only changes speed, and an NPU the greeter
+/// can't open (a stale SELinux label, a driver update) shouldn't take face
+/// unlock with it. Once one model has fallen back, the next goes straight to
+/// the CPU. `OpenVinoMissing` is left to the caller's tract fallback.
+pub(crate) fn openvino_or_cpu<T>(
+    fallback: &std::sync::OnceLock<String>,
+    device: &str,
+    build: impl Fn(&str) -> anyhow::Result<T>,
+) -> anyhow::Result<T> {
+    let first = if fallback.get().is_some() { "CPU" } else { device };
+    match build(first) {
+        Err(e) if !first.eq_ignore_ascii_case("CPU") && !e.is::<OpenVinoMissing>() => {
+            tracing::warn!("{device}: {e:#}; compiling for the CPU instead");
+            let _ = fallback.set(format!("{device}: {e:#}"));
+            build("CPU")
+        }
+        other => other,
+    }
+}
+
+pub(crate) fn openvino_or_cpu_here<T>(device: &str, build: impl Fn(&str) -> anyhow::Result<T>) -> anyhow::Result<T> {
+    openvino_or_cpu(&DEVICE_FALLBACK, device, build)
+}
+
 /// The `libopenvino_c` to load from `dir`: the unversioned name if the
 /// directory has it (ovfetch's prefix does), else the highest versioned one
 /// (a distro package without its -devel symlink).
@@ -216,7 +250,7 @@ impl FaceEncoder {
             anyhow::bail!("face encoder model not found at {model_path}");
         }
         match backend {
-            "openvino" => match Self::new_openvino(model_path, device) {
+            "openvino" => match openvino_or_cpu_here(device, |d| Self::new_openvino(model_path, d)) {
                 Err(e) if e.is::<OpenVinoMissing>() => {
                     tracing::warn!("{e}; running the encoder on tract instead");
                     Self::new_tract(model_path)
@@ -299,8 +333,46 @@ impl FaceEncoder {
 
 #[cfg(test)]
 mod tests {
-    use super::{npu_preload_entries, openvino_c_in};
+    use super::{npu_preload_entries, openvino_c_in, openvino_or_cpu, OpenVinoMissing};
+    use std::cell::RefCell;
     use std::path::{Path, PathBuf};
+    use std::sync::OnceLock;
+
+    /// A build that fails on every device but `works_on`, recording what it was asked for.
+    fn build_on<'a>(works_on: &'a str, tried: &'a RefCell<Vec<String>>) -> impl Fn(&str) -> anyhow::Result<String> + 'a {
+        move |d| {
+            tried.borrow_mut().push(d.to_string());
+            if d == works_on { Ok(d.to_string()) } else { anyhow::bail!("cannot open {d}") }
+        }
+    }
+
+    #[test]
+    fn a_failing_npu_falls_back_to_the_cpu_and_the_next_model_skips_it() {
+        let fallback = OnceLock::new();
+        let tried = RefCell::new(Vec::new());
+        assert_eq!(openvino_or_cpu(&fallback, "NPU", build_on("CPU", &tried)).unwrap(), "CPU");
+        assert_eq!(openvino_or_cpu(&fallback, "NPU", build_on("CPU", &tried)).unwrap(), "CPU");
+        assert_eq!(*tried.borrow(), ["NPU", "CPU", "CPU"]);
+        assert!(fallback.get().unwrap().contains("cannot open NPU"));
+    }
+
+    #[test]
+    fn a_working_npu_or_a_failing_cpu_is_not_retried() {
+        let fallback = OnceLock::new();
+        let tried = RefCell::new(Vec::new());
+        assert_eq!(openvino_or_cpu(&fallback, "NPU", build_on("NPU", &tried)).unwrap(), "NPU");
+        assert!(openvino_or_cpu(&fallback, "CPU", build_on("NPU", &tried)).is_err());
+        assert_eq!(*tried.borrow(), ["NPU", "CPU"]);
+        assert!(fallback.get().is_none());
+    }
+
+    #[test]
+    fn missing_openvino_is_left_to_the_tract_fallback() {
+        let fallback = OnceLock::new();
+        let err = openvino_or_cpu(&fallback, "NPU", |_| -> anyhow::Result<()> { Err(OpenVinoMissing.into()) });
+        assert!(err.unwrap_err().is::<OpenVinoMissing>());
+        assert!(fallback.get().is_none());
+    }
 
     #[test]
     fn preload_entries_are_rerooted_to_the_installed_prefix_in_order() {

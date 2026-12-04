@@ -150,7 +150,8 @@ settings window share. Unit tests get scratch directories from `face-auth-core/s
 
 `with_ov_core` (inference.rs) first loads `libopenvino_c` itself (`load_openvino`: fixed
 directories only, `OPENVINO_SEARCH`, never the environment; none found is `OpenVinoMissing`, the
-one error the encoder and detector fall back to tract for), then preloads
+one error the encoder and detector fall back to tract for; any other failure on the NPU/GPU
+retries on OpenVINO's CPU plugin, `openvino_or_cpu`, and the PAM binary logs it), then preloads
 `/usr/local/lib/face-auth/npu` before the first Core:
 deploy.sh's root copy of the user's `ovfetch npu install` prefix (ovfetch 0.6.0), the compiler
 Fedora's 1.32.0 driver rpm lacks. Absolute entries in its `ovfetch-preload.txt` are re-rooted to

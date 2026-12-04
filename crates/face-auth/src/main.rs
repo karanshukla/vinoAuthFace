@@ -264,6 +264,9 @@ fn run_verify(name: &str) -> ! {
     let window = config.scan_duration_ms();
     let interval = config.scan_interval_ms();
     let (mut auth, prepared) = or_exit(FaceAuth::new_for_scan(config, &info.name, |_| {}), "init error: ");
+    if let Some(why) = face_auth_core::inference::device_fallback() {
+        eprintln!("scanning on the CPU, slower: {why}");
+    }
     match auth.authenticate_prepared(&info.name, prepared, window, interval) {
         Ok(true) => {
             println!("match");
@@ -361,6 +364,18 @@ fn silence_stderr() {
     }
 }
 
+/// Passed only on the line `login-mode.sh both` writes: `required`, below
+/// the password. There, models that won't load on any device leave the
+/// password to log in alone, rather than locking everyone out of the desktop.
+const PASS_IF_UNAVAILABLE: &str = "--pass-if-unavailable";
+
+/// Only for the login screens `both` wires: anywhere else, a line carrying the
+/// flag by mistake would let an init failure stand in for a face (pinned by
+/// `tests::unavailable_passes_only_where_both_mode_wires_it`).
+fn unavailable_passes(flag: bool, service: Option<&str>) -> bool {
+    flag && matches!(service, Some("plasmalogin" | "sddm"))
+}
+
 fn main() {
     scrub_caller_environment();
     pin_process_context();
@@ -375,7 +390,8 @@ fn main() {
     let t0 = Instant::now();
 
     let argv: Vec<String> = env::args().skip(1).collect();
-    if !argv.is_empty() {
+    let pass_if_unavailable = argv.as_slice() == [PASS_IF_UNAVAILABLE];
+    if !argv.is_empty() && !pass_if_unavailable {
         match argv.as_slice() {
             [flag, name] if flag == "--verify" => run_verify(name),
             [flag] if flag == "--warm-cache" => run_warm_cache(),
@@ -443,8 +459,17 @@ fn main() {
     // The start delay runs alongside the model load, before the camera opens.
     let (mut auth, prepared) = match FaceAuth::new_for_scan(config, &info.name, wait_for_start_delay) {
         Ok(a) => a,
+        Err(e) if unavailable_passes(pass_if_unavailable, pam_service.as_deref()) => {
+            let msg = format!("face check skipped, the password alone logs in: init error: {e}");
+            tracing::error!("{msg}");
+            audit(libc::LOG_WARNING, &msg);
+            std::process::exit(0)
+        }
         Err(e) => fail_setup(&format!("init error: {e}")),
     };
+    if let Some(why) = face_auth_core::inference::device_fallback() {
+        audit(libc::LOG_WARNING, &format!("scanning on the CPU, slower: {why}"));
+    }
 
     tracing::debug!(
         user = %info.name,
@@ -511,6 +536,16 @@ fn check_confirmation(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn unavailable_passes_only_where_both_mode_wires_it() {
+        assert!(super::unavailable_passes(true, Some("plasmalogin")));
+        assert!(super::unavailable_passes(true, Some("sddm")));
+        assert!(!super::unavailable_passes(false, Some("plasmalogin")));
+        for service in [Some("sudo"), Some("polkit-1"), Some("kde-fingerprint"), Some("plasmalogin-fingerprint"), None] {
+            assert!(!super::unavailable_passes(true, service), "{service:?}");
+        }
+    }
+
     use super::*;
 
     fn alice() -> user::UserInfo {

@@ -222,6 +222,26 @@ pub fn npu_verdict(accel_nodes: usize, compiler: bool) -> Check {
     }
 }
 
+/// `matchpathcon -V` on an NPU node: `verified.` or `has context X, should be Y`.
+/// A node left with the wrong label (made in the initramfs before the policy
+/// loaded, and never relabelled) can't be opened from the login or lock screen.
+pub fn npu_label_verdict(node: &str, matchpathcon: &str) -> Check {
+    let name = "NPU label";
+    match matchpathcon.split_once(" has context ") {
+        None if matchpathcon.trim_end().ends_with("verified.") => check(Status::Ok, name, format!("{node} labelled as policy says")),
+        None => check(Status::Info, name, format!("couldn't check {node}: {}", matchpathcon.trim())),
+        Some((_, rest)) => check(
+            Status::Fail,
+            name,
+            format!(
+                "{node} {}: the login and lock screens can't open the NPU (scans fall back to the CPU); \
+                 `sudo restorecon {node}` fixes it until reboot, re-run deploy.sh if it comes back",
+                rest.trim()
+            ),
+        ),
+    }
+}
+
 /// The pinned SHA-256 for a model file name, if it is one we ship.
 pub fn pinned_sha(pins: &str, file_name: &str) -> Option<String> {
     pins.lines().find_map(|l| {
@@ -377,6 +397,18 @@ mod tests {
         assert_eq!(sudo_verdict(Some("targetpw"), false).status, Status::Warn);
         assert_eq!(sudo_verdict(Some("targetpw"), true).status, Status::Info);
         assert_eq!(sudo_verdict(None, false).status, Status::Ok);
+    }
+
+    #[test]
+    fn npu_label_verdicts() {
+        let node = "/dev/accel/accel0";
+        assert_eq!(npu_label_verdict(node, "/dev/accel/accel0 verified.\n").status, Status::Ok);
+        let stale = "/dev/accel/accel0 has context system_u:object_r:device_t:s0, \
+                     should be system_u:object_r:accelerator_device_t:s0\n";
+        let v = npu_label_verdict(node, stale);
+        assert_eq!(v.status, Status::Fail);
+        assert!(v.detail.contains("should be system_u:object_r:accelerator_device_t:s0"));
+        assert_eq!(npu_label_verdict(node, "").status, Status::Info);
     }
 
     #[test]
