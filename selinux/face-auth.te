@@ -48,10 +48,16 @@ require {
 # unconfined root (sudo, polkit, the user's session) can't reach the node,
 # and udev can't relabel it at boot: an initramfs that loads intel_vpu makes
 # the node before any policy exists, and it stays device_t.
+#
+# systemd (init_t) relabels /dev right after loading the policy and walks into
+# /dev/accel once it has relabelled it; refused there, the walk stops, and
+# every node it hadn't reached yet (/dev/null and /dev/kmsg among them) starts
+# out device_t. lvm only scans /dev for disks and is fine without it.
 optional {
-    require { type accelerator_device_t; type udev_t; }
+    require { type accelerator_device_t; type udev_t; type init_t; type lvm_t; }
     allow xdm_t accelerator_device_t:chr_file { getattr open read write ioctl map };
-    allow { xdm_t unconfined_t udev_t } accelerator_device_t:dir { getattr search open read };
+    allow { xdm_t unconfined_t udev_t init_t } accelerator_device_t:dir { getattr search open read };
+    dontaudit lvm_t accelerator_device_t:dir { search open read };
 }
 
 # /var/lib/face-auth: templates, read-only to everything confined.

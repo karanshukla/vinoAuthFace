@@ -195,8 +195,10 @@ Only `/etc/face-auth.toml` can explicitly point `device` at a virtual node for t
   From selinux-policy 45.27, which labels the NPU `accelerator_device_t` itself, the label is left
   alone and `xdm_t` is allowed to open that type instead. 45.27 also gives the `/dev/accel`
   directory that type without letting any domain search it, so the module grants `xdm_t`,
-  `unconfined_t` and `udev_t` search there (without `udev_t`, a node the initramfs made before
-  the policy loaded keeps `device_t` until something relabels it by hand).
+  `unconfined_t`, `udev_t` and `init_t` search there. Without `udev_t`, a node the initramfs made
+  before the policy loaded keeps `device_t`; without `init_t`, systemd's boot-time relabel of `/dev`
+  stops at `/dev/accel`, and nodes it hadn't reached yet (`/dev/null`, `/dev/kmsg`) start out
+  `device_t`, denying early services. `lvm_t`'s read of the directory is silenced, not allowed.
   Tightening either would require custom udev device types. Only `xdm_t` is covered; TTY `login`
   (`local_login_t`) is not wired by `deploy.sh`, and confined users' `sudo_t` is untested.
 - **Model and release integrity:** Models are pinned by SHA-256 (with the detector URL pinned to a
