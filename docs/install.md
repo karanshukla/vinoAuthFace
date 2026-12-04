@@ -169,6 +169,12 @@ if Rust is available in a checkout, or downloading the release binary otherwise)
 `backend = "openvino"` in `/etc/face-auth.toml`. Choose the inference device with
 `npu_device = "NPU" | "GPU" | "CPU"`.
 
+If the models won't compile on the chosen NPU or GPU (a driver update, an SELinux label the
+login screen can't open, another process holding the NPU), the scan runs them on OpenVINO's
+CPU plugin instead. Matching is unchanged, only slower, and each such scan logs
+`scanning on the CPU, slower: …` to `journalctl -t vinoauthface-auth`. `vinoauthface doctor`
+also checks the NPU node's SELinux label.
+
 The installer looks for OpenVINO in this order:
 
 | Source | How it is detected | Where `vinoauthface-auth` loads it from |

@@ -235,12 +235,12 @@ jobs:
           # both: required, below the password stack.
           sudo "$lm" both
           test "$("$lm" status)" = both
-          sed -n 3p /etc/pam.d/plasmalogin | grep -qE '^auth +required +pam_exec\.so.*vinoauthface-auth'
+          sed -n 3p /etc/pam.d/plasmalogin | grep -qE '^auth +required +pam_exec\.so.*vinoauthface-auth --pass-if-unavailable$'
           sed -n 2p /etc/pam.d/plasmalogin | grep -q substack
           # face: sufficient, above it, and only one line.
           sudo "$lm" face
           test "$("$lm" status)" = face
-          sed -n 2p /etc/pam.d/plasmalogin | grep -qE '^auth +sufficient +pam_exec\.so.*vinoauthface-auth'
+          sed -n 2p /etc/pam.d/plasmalogin | grep -qE '^auth +sufficient +pam_exec\.so.*vinoauthface-auth$'
           test "$(grep -c face-auth /etc/pam.d/plasmalogin)" = 1
           # off: the override it created goes again.
           sudo "$lm" off
@@ -255,10 +255,10 @@ jobs:
           test "$("$lm" status)" = off
           sudo "$lm" both
           test "$("$lm" status)" = both
-          sed -n 4p /etc/pam.d/sddm | grep -qE '^auth +required +pam_exec\.so.*vinoauthface-auth'
+          sed -n 4p /etc/pam.d/sddm | grep -qE '^auth +required +pam_exec\.so.*vinoauthface-auth --pass-if-unavailable$'
           test ! -e /etc/pam.d/plasmalogin
           sudo "$lm" face
-          sed -n 3p /etc/pam.d/sddm | grep -qE '^auth +sufficient +pam_exec\.so.*vinoauthface-auth'
+          sed -n 3p /etc/pam.d/sddm | grep -qE '^auth +sufficient +pam_exec\.so.*vinoauthface-auth$'
           test "$(grep -c face-auth /etc/pam.d/sddm)" = 1
           sudo "$lm" off
           if grep -q face-auth /etc/pam.d/sddm; then exit 1; fi

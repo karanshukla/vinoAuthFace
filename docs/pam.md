@@ -114,7 +114,7 @@ back to Plasma Login).
 | Mode | PAM configuration | Login screen behaviour |
 |---|---|---|
 | `off` | None | Password only |
-| `both` | `required` line placed below the password stack (`plasmalogin` or `sddm`) | Enter your password, then look at the camera. Both must succeed. Your password still unlocks KWallet. |
+| `both` | `required` line placed below the password stack (`plasmalogin` or `sddm`), with `--pass-if-unavailable` | Enter your password, then look at the camera. Both must succeed. Your password still unlocks KWallet. If the models can't load at all (on the NPU or the CPU), the password alone logs you in. |
 | `face` | `sufficient` line above the password in `plasmalogin-fingerprint` (if present), otherwise `plasmalogin` or `sddm` | A face match logs you in; any other outcome falls back to the password. KWallet remains locked until prompted (see [Keyrings](#keyrings)). |
 
 Configure the mode using any of these methods:
@@ -134,7 +134,11 @@ Running `deploy.sh` or `vinoauthface-upgrade` without `--login` preserves your e
   `face` mode on those systems you select your user and press Enter with an empty password field.
   Only one service is ever patched so the greeter never scans twice.
 - **Recovery in `both` mode:** Because `both` makes face unlock `required`, a covered camera, closed
-  lid, active lockout, or broken NPU driver will block graphical login. Switch to a text console
+  lid, or active lockout will block graphical login. A broken NPU doesn't: the scan moves to the
+  CPU, and if the models won't load there either, `--pass-if-unavailable` lets the password log in
+  alone and logs `face check skipped` to `journalctl -t vinoauthface-auth`. Only a scan that
+  couldn't start counts; one that ran and didn't match still fails. The flag only works for the
+  `plasmalogin` and `sddm` services. Switch to a text console
   (`Ctrl+Alt+F3`), log in, and run `sudo /usr/local/share/face-auth/login-mode.sh off`. Note also
   that entering a wrong password still runs the camera scan before the login fails, because PAM
   evaluates the rest of the stack.

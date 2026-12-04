@@ -75,7 +75,7 @@ unwire() {
     rm -f "$conf.face-auth.bak"
 }
 
-# wire SERVICE CONTROL before|after: our line next to the first authenticating one.
+# wire SERVICE CONTROL before|after [FLAG]: our line next to the first authenticating one.
 wire() {
     local conf="$PAM_DIR/$1" marker="$PAM_DIR/.face-auth-$1-created" line_no
     if [ ! -f "$conf" ]; then
@@ -89,7 +89,7 @@ wire() {
     fi
     cp "$conf" "$conf.face-auth.bak"
     local line
-    line="$(printf 'auth       %-11s pam_exec.so quiet stdout %s' "$2" "$FACE_AUTH")"
+    line="$(printf 'auth       %-11s pam_exec.so quiet stdout %s' "$2" "$FACE_AUTH")${4:+ $4}"
     if [ "$3" = before ]; then
         sed -i "${line_no}i $line" "$conf"
     else
@@ -150,9 +150,11 @@ case "$MODE" in
         fi
         ;;
     # required, below the password: both must pass, and the password still
-    # reaches pam_kwallet5 to unlock the wallet.
+    # reaches pam_kwallet5 to unlock the wallet. If the models won't load on
+    # the NPU or the CPU, the password alone logs in; a scan that runs and
+    # doesn't match still fails.
     both)
-        wire "$GREETER" required after
+        wire "$GREETER" required after --pass-if-unavailable
         ;;
 esac
 
