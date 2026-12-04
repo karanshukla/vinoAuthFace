@@ -818,13 +818,25 @@ fi
 # ---- Recognition model ----
 # The NPU default applies only where it can't strand anyone: a config that
 # already names a model keeps it, and so does a store with enrolled templates,
-# which were made with mbf and would stop matching.
+# which would stop matching. Templates carry their model's name in the clear,
+# sealed or not, so a store kept across an uninstall says which one it needs;
+# an untagged (v1) store was made with mbf.
 ENROLLED="$(find "$VAR_DIR" -mindepth 2 -maxdepth 2 -name embeddings.bin -print -quit 2>/dev/null || true)"
+enrolled_with() {
+    find "$VAR_DIR" -mindepth 2 -maxdepth 2 -name embeddings.bin -exec grep -laF "w600k_$1.onnx" {} + 2>/dev/null | head -1 || true
+}
+ENROLLED_MODEL=""
+if [ -n "$(enrolled_with r50)" ] && [ -z "$(enrolled_with mbf)" ]; then
+    ENROLLED_MODEL="r50"
+fi
 CONF_MODEL="$(sed -n 's@^model_path *= *".*/w600k_\(mbf\|r50\)\.onnx"@\1@p' "$CONFIG_DIR/face-auth.toml" 2>/dev/null | head -1 || true)"
 if [ -n "${FACE_AUTH_RECOGNITION_MODEL:-}" ]; then
     RECOGNITION_MODEL="$FACE_AUTH_RECOGNITION_MODEL"
 elif [ -n "$CONF_MODEL" ]; then
     RECOGNITION_MODEL="$CONF_MODEL"
+elif [ -n "$ENROLLED_MODEL" ]; then
+    RECOGNITION_MODEL="$ENROLLED_MODEL"
+    skip Model "keeping r50: faces are enrolled with it"
 elif [ "$NPU_ACTIVE" = 1 ] && ! grep -qs '^model_path' "$CONFIG_DIR/face-auth.toml"; then
     if [ -z "$ENROLLED" ]; then
         RECOGNITION_MODEL="r50"

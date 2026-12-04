@@ -148,7 +148,9 @@ negligible inside the camera-paced scan loop. At the default `threshold = 0.6`, 
 
 `deploy.sh` defaults to `r50` for NPU (OpenVINO) builds and `mbf` for CPU (`tract`) builds. On
 existing installs, `deploy.sh` keeps your current model if `model_path` is already configured or any
-user is already enrolled. To pick a model explicitly:
+user is already enrolled. Templates kept from an earlier install (uninstalling leaves
+`/var/lib/face-auth`) record their model, and `deploy.sh` installs that one. To pick a model
+explicitly:
 
 ```bash
 sudo FACE_AUTH_RECOGNITION_MODEL=r50 ./deploy.sh   # or mbf
