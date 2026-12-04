@@ -283,7 +283,7 @@ user session and do not require custom policy.
 | Permission / label for `xdm_t` | Purpose |
 |---|---|
 | `map` on the camera (`v4l_device_t`) | Allows V4L2 frame capture |
-| Labels `/dev/accel/*` as `dri_device_t` | Stock SELinux policy leaves Intel NPUs unlabelled (`device_t`), blocking OpenVINO |
+| Labels `/dev/accel/*` as `dri_device_t`, or opens the stock `accelerator_device_t` | Before selinux-policy 45.27 the stock policy leaves Intel NPUs unlabelled (`device_t`), blocking OpenVINO; 45.27 labels them `accelerator_device_t`, which `xdm_t` can't open. Where the stock policy has its own label, `deploy.sh` leaves our rule out, since two rules for the same path fail the whole module load |
 | Read access to `/var/lib/face-auth` (`face_auth_var_lib_t`) | Allows reading face templates |
 | Write and `lock` on `<user>/lockout` (`face_auth_lockout_t`) | Allows updating failed-attempt lockout state at the greeter |
 | Read and `map` on `/var/cache/face-auth` (`face_auth_cache_t`) | Allows loading compiled NPU models |
@@ -310,7 +310,10 @@ or compile and load the module manually:
 ```bash
 sudo dnf install -y policycoreutils checkpolicy
 sudo checkmodule -M -m -o face_auth.mod selinux/face-auth.te
-sudo semodule_package -o face_auth.pp -m face_auth.mod -f selinux/face-auth.fc
+# selinux-policy 45.27 and later label /dev/accel themselves: leave our rule out
+grep -q '^/dev/accel/accel.*accelerator_device_t' /etc/selinux/targeted/contexts/files/file_contexts \
+  && grep -v '^/dev/accel/' selinux/face-auth.fc > face_auth.fc || cp selinux/face-auth.fc face_auth.fc
+sudo semodule_package -o face_auth.pp -m face_auth.mod -f face_auth.fc
 sudo semodule -i face_auth.pp
 sudo restorecon -R /dev/accel /var/lib/face-auth /var/cache/face-auth /usr/local/lib/face-auth
 ```

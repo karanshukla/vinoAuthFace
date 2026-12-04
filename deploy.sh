@@ -446,10 +446,11 @@ ov_installed_intact() {
         && [ -z "$(ov_untracked "$OPENVINO_INSTALL_DIR")" ]
 }
 
-# secure_path drops ~/.cargo/bin under sudo, the same as for cargo.
+# secure_path drops ~/.cargo/bin and ~/.local/bin under sudo, and ovfetch may
+# be installed in either.
 find_ovfetch() {
     local bin
-    for bin in "$(command -v ovfetch 2>/dev/null)" "$ACTUAL_HOME/.cargo/bin/ovfetch"; do
+    for bin in "$(command -v ovfetch 2>/dev/null)" "$ACTUAL_HOME/.cargo/bin/ovfetch" "$ACTUAL_HOME/.local/bin/ovfetch"; do
         [ -n "$bin" ] && [ -x "$bin" ] || continue
         local have
         # As the user: ~/.cargo/bin is theirs, so root must not run what's in it.
@@ -817,13 +818,25 @@ fi
 # ---- Recognition model ----
 # The NPU default applies only where it can't strand anyone: a config that
 # already names a model keeps it, and so does a store with enrolled templates,
-# which were made with mbf and would stop matching.
+# which would stop matching. Templates carry their model's name in the clear,
+# sealed or not, so a store kept across an uninstall says which one it needs;
+# an untagged (v1) store was made with mbf.
 ENROLLED="$(find "$VAR_DIR" -mindepth 2 -maxdepth 2 -name embeddings.bin -print -quit 2>/dev/null || true)"
+enrolled_with() {
+    find "$VAR_DIR" -mindepth 2 -maxdepth 2 -name embeddings.bin -exec grep -laF "w600k_$1.onnx" {} + 2>/dev/null | head -1 || true
+}
+ENROLLED_MODEL=""
+if [ -n "$(enrolled_with r50)" ] && [ -z "$(enrolled_with mbf)" ]; then
+    ENROLLED_MODEL="r50"
+fi
 CONF_MODEL="$(sed -n 's@^model_path *= *".*/w600k_\(mbf\|r50\)\.onnx"@\1@p' "$CONFIG_DIR/face-auth.toml" 2>/dev/null | head -1 || true)"
 if [ -n "${FACE_AUTH_RECOGNITION_MODEL:-}" ]; then
     RECOGNITION_MODEL="$FACE_AUTH_RECOGNITION_MODEL"
 elif [ -n "$CONF_MODEL" ]; then
     RECOGNITION_MODEL="$CONF_MODEL"
+elif [ -n "$ENROLLED_MODEL" ]; then
+    RECOGNITION_MODEL="$ENROLLED_MODEL"
+    skip Model "keeping r50: faces are enrolled with it"
 elif [ "$NPU_ACTIVE" = 1 ] && ! grep -qs '^model_path' "$CONFIG_DIR/face-auth.toml"; then
     if [ -z "$ENROLLED" ]; then
         RECOGNITION_MODEL="r50"
@@ -1251,17 +1264,6 @@ rm -rf "$NPU_CACHE_DIR"
 install -d -o root -g root -m 0755 "$NPU_CACHE_DIR"
 # Before the warm-up below, so the blobs inherit the cache's label.
 command -v restorecon &>/dev/null && restorecon -R "$NPU_CACHE_DIR" 2>/dev/null || true
-# Refill it now, as root. Left empty, every lock-screen unlock would compile
-# both models on the CPU until the next sudo or polkit prompt.
-if [ "$NPU_ACTIVE" = 1 ]; then
-    step "compiling the models for the NPU"
-    if WARM="$("$BIN_DIR/vinoauthface-auth" --warm-cache 2>&1)"; then
-        ok "NPU cache" "$WARM"
-    else
-        warn "NPU cache" "Could not compile the models, so face unlock falls through to the password." \
-            "$WARM" "Check the NPU driver, and npu_device in $CONF."
-    fi
-fi
 
 # Recorded before re-securing: 1777 is the old world-writable store.
 VAR_MODE_BEFORE="$(stat -c %a "$VAR_DIR" 2>/dev/null || true)"
@@ -1324,6 +1326,20 @@ ok Store "$STORE_STATE"
 SETUP_ARGS=()
 [ -n "$LOGIN_MODE" ] && SETUP_ARGS+=("--login=$LOGIN_MODE")
 bash setup.sh "${SETUP_ARGS[@]}"
+
+# Refill the NPU cache now, as root. Left empty, every lock-screen unlock
+# would compile both models on the CPU until the next sudo or polkit prompt.
+# After setup.sh: under selinux-policy 45.27 only our policy lets root reach
+# /dev/accel.
+if [ "$NPU_ACTIVE" = 1 ]; then
+    step "compiling the models for the NPU"
+    if WARM="$("$BIN_DIR/vinoauthface-auth" --warm-cache 2>&1)"; then
+        ok "NPU cache" "$WARM"
+    else
+        warn "NPU cache" "Could not compile the models, so face unlock falls through to the password." \
+            "$WARM" "Check the NPU driver, and npu_device in $CONF."
+    fi
+fi
 
 section "Done"
 if [ -f "$VAR_DIR/$ACTUAL_USER/embeddings.bin" ]; then

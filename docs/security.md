@@ -192,6 +192,10 @@ Only `/etc/face-auth.toml` can explicitly point `device` at a virtual node for t
   ([#31](https://github.com/karanshukla/vinoAuthFace/issues/31)).
 - **SELinux policy scope:** The greeter policy grants `xdm_t` `map` access to all V4L2 devices and
   labels `/dev/accel/*` as `dri_device_t` (allowing any domain with GPU access to open the NPU).
+  From selinux-policy 45.27, which labels the NPU `accelerator_device_t` itself, the label is left
+  alone and `xdm_t` is allowed to open that type instead. 45.27 also gives the `/dev/accel`
+  directory that type without letting any domain search it, so the module grants `xdm_t` and
+  `unconfined_t` search there.
   Tightening either would require custom udev device types. Only `xdm_t` is covered; TTY `login`
   (`local_login_t`) is not wired by `deploy.sh`, and confined users' `sudo_t` is untested.
 - **Model and release integrity:** Models are pinned by SHA-256 (with the detector URL pinned to a

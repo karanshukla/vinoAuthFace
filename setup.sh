@@ -379,13 +379,28 @@ elif [[ -e /sys/fs/selinux/enforce ]]; then
     selinux_enabled=1
 fi
 
+# Our own rule says dri_device_t, so any other type on the NPU node is the
+# stock policy's.
+stock_labels_npu() {
+    local policy
+    policy="$(sed -n 's/^SELINUXTYPE=//p' /etc/selinux/config 2>/dev/null)"
+    grep -E '^/dev/accel/accel' "/etc/selinux/${policy:-targeted}/contexts/files/file_contexts" 2>/dev/null \
+        | grep -qv ':dri_device_t:'
+}
+
 if [[ $selinux_enabled -eq 0 ]]; then
     step "SELinux not enabled; lock-screen policy not needed"
 elif command -v checkmodule &>/dev/null && command -v semodule_package &>/dev/null; then
     step "loading the SELinux policy (semodule can take 10-30 seconds)"
     mkdir -p "$SELINUX_DIR"
     cp selinux/face-auth.te "$SELINUX_DIR/face_auth.te"
-    cp selinux/face-auth.fc "$SELINUX_DIR/face_auth.fc"
+    # selinux-policy 45.27 labels /dev/accel itself, and a second rule for the
+    # same path fails the whole load (see face-auth.te).
+    if stock_labels_npu; then
+        grep -v '^/dev/accel/' selinux/face-auth.fc > "$SELINUX_DIR/face_auth.fc"
+    else
+        cp selinux/face-auth.fc "$SELINUX_DIR/face_auth.fc"
+    fi
     # The policy is written against Fedora's types. Another distro's policy
     # (openSUSE's, say) may lack one, and a failed load must not stop the
     # deploy here, with PAM patched and the template store not yet set up:
