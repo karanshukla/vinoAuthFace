@@ -3,6 +3,14 @@
 Releases are numbered consecutively (v2, v3, ...). GitHub's release pages list
 the pull requests in each one; this file says what changed for you.
 
+## [v19] - 2026-12-05
+
+- **When the NPU can't be used, scans run on the CPU instead of failing.** An NPU the greeter can't open (a stale SELinux label, a driver update, another process holding it) used to fail every scan. The models now compile for the CPU: same models and templates, only slower. The PAM binary logs the fallback to authpriv, and `doctor` checks each `/dev/accel` node's label.
+- **In `both` login mode, the password alone logs in when face auth can't run at all.** If the models won't load on any device, `vinoauthface-auth` exits successfully and logs it, so a broken NPU or driver no longer locks you out of the desktop. A scan that runs and doesn't match, no face, a lockout or a pin mismatch still fail. Only plasmalogin and sddm honour it.
+- **selinux-policy 45.27 (Fedora family):** the policy module loads again, the NPU node gets its label at boot, and systemd, udev and the greeters can reach `/dev/accel`. `deploy.sh` warms the NPU cache after the policy is loaded and finds ovfetch in `~/.local/bin` under sudo.
+- **Reinstalling over kept templates installs the recognition model they were enrolled with.** Before, a kept store was assumed to use the default model, so templates enrolled with the other one were refused for a model mismatch.
+- **The settings window shows notices as floating toasts** (vino-ui 0.6.2), and long status text no longer overlaps the apply bar's buttons.
+
 ## [v18] - 2026-11-27
 
 - **The settings window has the refreshed look.** Controls and layout follow vino-ui 0.6.1 (expressive controls, responsive layout), and text across the window is shorter.
