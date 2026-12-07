@@ -382,7 +382,7 @@ impl FaceDetector {
                 kind.output_order(&outputs).into_iter().map(|i| output_names[i].clone()).collect();
             let [h, w] = kind.input_hw();
             model.reshape_single_input(&PartialShape::new_static(4, &[1, 3, h as i64, w as i64])?)?;
-            let mut compiled = core.compile_model(&model, DeviceType::from(device))?;
+            let compiled = core.compile_model(&model, DeviceType::from(device))?;
             Ok((compiled.create_infer_request()?, input_name, output_names, kind))
         })?;
         tracing::debug!(device, ?kind, compile_ms = t0.elapsed().as_millis() as u64, "detector compiled (openvino)");
