@@ -282,7 +282,7 @@ impl FaceEncoder {
             let input_name = model.get_input_by_index(0)?.get_name()?;
             let output_name = model.get_output_by_index(0)?.get_name()?;
             model.reshape_single_input(&PartialShape::new_static(4, &[1, 3, ENCODER_SIZE, ENCODER_SIZE])?)?;
-            let mut compiled = core.compile_model(&model, DeviceType::from(device))?;
+            let compiled = core.compile_model(&model, DeviceType::from(device))?;
             Ok((compiled.create_infer_request()?, input_name, output_name))
         })?;
         tracing::debug!(device, compile_ms = t0.elapsed().as_millis() as u64, "encoder compiled (openvino)");
