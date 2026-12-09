@@ -6,8 +6,7 @@ updates:
   - package-ecosystem: cargo
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     cooldown:
       default-days: 7
       # Our own crate, released from karanshukla/vinoUserInterface.
@@ -17,7 +16,7 @@ updates:
     # thiserror 2, dirs 7 and toml 1 with patch releases).
     groups:
       # A dependency takes the first group it matches: the vino theme gets a
-      # PR of its own on the next Monday run, with no week's wait, whatever
+      # PR of its own on the next monthly run, whatever
       # the version step (its 0.x minors are its breaking releases).
       vino-user-interface:
         patterns: ["vino-user-interface"]
@@ -42,8 +41,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     cooldown:
       default-days: 7
     groups:
