@@ -2,7 +2,7 @@
 name = "face-auth-settings"
 version = "0.1.0"
 edition = "2021"
-# egui 0.37, vino-ui's
+# egui 0.38, vino-ui's
 rust-version = "1.95"
 license.workspace = true
 publish.workspace = true
@@ -23,8 +23,7 @@ dirs = { workspace = true }
 toml = "1.1"
 # Only to hand the model check an empty face.
 tract-onnx = { workspace = true }
-eframe = { version = "0.37", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "persistence"] }
-vino-ui = { package = "vino-user-interface", version = "0.6.2" }
+vino-ui = { package = "vino-user-interface", version = "0.7.0", features = ["eframe-persistence"] }
 
 [dev-dependencies]
-egui_kittest = { version = "0.37", default-features = false }
+vino-ui = { package = "vino-user-interface", version = "0.7.0", features = ["kittest"] }

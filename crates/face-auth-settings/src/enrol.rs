@@ -86,7 +86,7 @@ pub fn pkexec(append: bool) -> std::io::Result<Child> {
         .spawn()
 }
 
-pub fn start(shared: &Shared, spawner: Spawner, append: bool, ctx: &eframe::egui::Context) {
+pub fn start(shared: &Shared, spawner: Spawner, append: bool, ctx: &vino_ui::eframe::egui::Context) {
     let mut child = match spawner(append) {
         Ok(child) => child,
         Err(e) => {

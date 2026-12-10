@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
-use eframe::egui::{self, Align, Layout, RichText};
+use vino_ui::eframe::egui::{self, Align, Layout, RichText};
 use face_auth_core::config::{self as limits, SYSTEM_CONFIG_PATH};
 use face_auth_core::model_files::{self, human_size, ModelFile};
 use face_auth_core::{capture, config_write, update, FaceAuthConfig};
@@ -881,7 +881,7 @@ fn slider(
 
 pub fn run(page: Option<Page>) -> ExitCode {
     let app_title_bar = vino_ui::window::app_title_bar();
-    let options = eframe::NativeOptions {
+    let options = vino_ui::eframe::NativeOptions {
         viewport: vino_ui::window::viewport(
             egui::ViewportBuilder::default()
                 .with_title(TITLE)
@@ -892,13 +892,13 @@ pub fn run(page: Option<Page>) -> ExitCode {
         ),
         // As in vinoSearch's settings: with vsync, KWin can stall a window it
         // considers hidden.
-        glow_options: eframe::egui_glow::GlowConfiguration {
+        glow_options: vino_ui::eframe::egui_glow::GlowConfiguration {
             vsync: false,
             ..Default::default()
         },
         ..Default::default()
     };
-    let result = eframe::run_native(
+    let result = vino_ui::eframe::run_native(
         APP_ID,
         options,
         Box::new(move |cc| {
@@ -919,8 +919,8 @@ pub fn run(page: Option<Page>) -> ExitCode {
 
 struct App(SettingsWindow);
 
-impl eframe::App for App {
-    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+impl vino_ui::eframe::App for App {
+    fn on_exit(&mut self, _gl: Option<&vino_ui::eframe::glow::Context>) {
         if self.0.user_dirty {
             let _ = self.0.user.save();
         }
@@ -930,7 +930,7 @@ impl eframe::App for App {
         vino_ui::input::faster_touchpad(raw);
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut vino_ui::eframe::Frame) {
         self.0.show(ui);
         if self.0.app_title_bar {
             vino_ui::window::edges(ui);

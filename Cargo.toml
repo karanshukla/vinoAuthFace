@@ -29,3 +29,7 @@ clap_complete = "4.5"
 byteorder = "1.5"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Temporary: vinoUserInterface#54 until vino-user-interface 0.7.0 is on crates.io.
+[patch.crates-io]
+vino-user-interface = { git = "https://github.com/karanshukla/vinoUserInterface", branch = "claude/reexport-eframe" }

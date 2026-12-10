@@ -3,10 +3,10 @@
 
 use std::sync::{Mutex, OnceLock};
 
-use eframe::egui::accesskit::Role;
-use eframe::egui::{accesskit, Theme};
-use egui_kittest::kittest::{NodeT, Queryable};
-use egui_kittest::{Harness, Node};
+use vino_ui::eframe::egui::accesskit::Role;
+use vino_ui::eframe::egui::{accesskit, Theme};
+use vino_ui::egui_kittest::kittest::{NodeT, Queryable};
+use vino_ui::egui_kittest::{Harness, Node};
 
 use super::*;
 
