@@ -25,7 +25,7 @@ pub enum Check {
 
 pub type Checks = Arc<Mutex<HashMap<(Kind, String), Check>>>;
 
-pub fn start(checks: &Checks, kind: Kind, path: String, ctx: &eframe::egui::Context) {
+pub fn start(checks: &Checks, kind: Kind, path: String, ctx: &vino_ui::eframe::egui::Context) {
     checks
         .lock()
         .unwrap()

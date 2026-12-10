@@ -24,11 +24,6 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
     ignore:
-      # eframe follows vino-user-interface's egui; bump them together by hand.
-      - dependency-name: eframe
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      - dependency-name: egui_kittest
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
       # tract 0.22 changed the plan types the detector and encoder are built
       # on (Dependabot's 0.23 bump broke the build once, before the port to
       # 0.23 landed). Moving to a new minor is a deliberate port, not a
