@@ -83,10 +83,7 @@ impl Disk {
     pub fn read(share: &Path, cache: &Path, config: Option<&FaceAuthConfig>) -> Disk {
         let unused = match config {
             Some(config) => model_files::unused_models(share, config).map_err(|e| e.to_string()),
-            None => Err(
-                "the settings file could not be parsed, so active models cannot be determined"
-                    .into(),
-            ),
+            None => Err("cannot determine active models: settings file failed to parse".into()),
         };
         Disk {
             unused,

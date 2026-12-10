@@ -19,8 +19,8 @@ pub const VERSION: &str = match option_env!("VINOAUTHFACE_VERSION") {
 #[command(
     name = "vinoauthface",
     version = VERSION,
-    about = "vinoAuthFace: IR camera face unlock",
-    after_help = "Templates live under a root-owned directory, so enrol and improve must be run with sudo."
+    about = "IR camera face unlock",
+    after_help = "Run enroll and improve with sudo."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -36,12 +36,9 @@ enum Command {
     Enroll(Capture),
     /// Capture more frames and append them to the existing templates
     Improve(Capture),
-    /// Check the whole install: PAM hooks, models, templates, camera, sealing
+    /// Check installation, PAM hooks, models, and camera
     Doctor {
-        /// Print a Markdown summary for a GitHub issue instead: distro, kernel,
-        /// camera, models, backend and each check's status. Leaves out
-        /// usernames, home paths, hostnames, enrolment counts and the camera's
-        /// USB bus path.
+        /// Print an anonymized Markdown summary for bug reports
         #[arg(long)]
         report: bool,
     },
@@ -78,8 +75,7 @@ struct Capture {
     #[arg(
         long,
         conflicts_with_all = ["frames", "interval"],
-        help = "Guided: about ten templates from measured poses (straight, turns, tilts, glasses). \
-                Enter skips a step; \"cancel\", or closing stdin, stops without saving"
+        help = "Capture guided poses (Enter skips a step; 'cancel' aborts)"
     )]
     guided: bool,
 }
@@ -203,9 +199,7 @@ fn run(args: Capture, improve: bool) -> anyhow::Result<()> {
         let saved = auth.enroll(&info.name, args.frames, args.interval, &mut progress)?;
         println!("\nSaved {} embeddings for '{}'", saved, info.name);
         if !pinned {
-            println!("\nThat confirms {device} is the right camera. Recommended next step:");
-            println!("  sudo vinoauthface-pin-camera {device}");
-            println!("so a spoofed USB device claiming the same VID/PID cannot inject frames.");
+            println!("\nRecommended: pin this camera to its USB port:\n  sudo vinoauthface-pin-camera {device}");
         }
     }
 

@@ -68,7 +68,7 @@ pub fn event_loop(handle: Handle<Tray>, rx: Receiver<Msg>, tx: Sender<Msg>, user
                         Notifier::new().send(
                             0,
                             "vinoAuthFace update available",
-                            &format!("Version {tag} is available (installed: {}). Open the tray menu to update.", update::CURRENT),
+                            &format!("Version {tag} is available (installed: {}).", update::CURRENT),
                         );
                     }
                     notified_update = latest.clone();

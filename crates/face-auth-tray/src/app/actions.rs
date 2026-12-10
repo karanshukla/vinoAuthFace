@@ -127,9 +127,9 @@ fn success_notice(action: Action, finished: Option<String>) -> Notice {
             let body = match mode {
                 LoginMode::Off => "Password only at the login screen.",
                 LoginMode::Both => {
-                    "Enter your password, then look at the camera. If the camera fails, switch to a text console (Ctrl+Alt+F3) to log in."
+                    "Enter your password, then look at the camera. Use Ctrl+Alt+F3 if the camera fails."
                 }
-                LoginMode::Face => "Select your account and press Enter to scan. Failed scans fall back to your password.",
+                LoginMode::Face => "Select your account and press Enter to scan.",
             };
             notice(format!("Login screen: {}", mode.label()), body)
         }
@@ -171,7 +171,7 @@ fn test_scan_notice(result: std::io::Result<(bool, String)>) -> Notice {
         Ok((false, err)) if !err.is_empty() => notice(failure_summary(Action::Test), err),
         Ok((false, _)) => notice(
             "Face not recognised",
-            "No match within the scan window. Try retraining in different lighting, or check the camera.",
+            "No match. Try adding scans in different lighting, or check the camera.",
         ),
         Err(e) => notice("Cannot run vinoauthface", e.to_string()),
     }

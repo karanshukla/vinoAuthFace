@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=vinoAuthFace Settings
-Comment=Configure matching, liveness, camera, models, and security for face unlock
+Comment=Configure face unlock settings
 Exec=vinoauthface-settings
 Icon=vinoauthface
 Terminal=false

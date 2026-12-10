@@ -374,7 +374,7 @@ impl SettingsWindow {
                 self.notice = Some(if tag_changed {
                     (
                         Tone::Warn,
-                        "Saved. Re-enrol your face to use the new model.".into(),
+                        "Saved. Re-enrol to use the new model.".into(),
                     )
                 } else {
                     (Tone::Info, "Saved.".into())
@@ -416,9 +416,9 @@ impl SettingsWindow {
         let changes = self.system.changes().len();
         let valid = FaceAuthConfig::parse_system(&self.system.text);
         let (text, can) = if running {
-            ("Waiting for authentication…".to_string(), false)
+            ("Authenticating…".to_string(), false)
         } else if !self.helper {
-            ("Can't apply: system helper isn't installed.".into(), false)
+            ("System helper is not installed.".into(), false)
         } else if let Err(e) = &valid {
             (format!("Can't apply: {e:#}"), false)
         } else {
@@ -544,7 +544,7 @@ impl SettingsWindow {
             widgets::title(ui, self.page.title());
         }
         if !matches!(self.page, Page::You | Page::Face | Page::About) {
-            widgets::small(ui, "Applies to everyone on this computer.");
+            widgets::small(ui, "System-wide settings.");
         }
         if !matches!(self.page, Page::You | Page::Face) {
             if let Some(e) = &self.system.unreadable {
@@ -560,7 +560,7 @@ impl SettingsWindow {
                 widgets::banner(
                     ui,
                     Tone::Error,
-                    &format!("Invalid {SYSTEM_CONFIG_PATH} — face unlock is disabled: {e}"),
+                    &format!("Invalid {SYSTEM_CONFIG_PATH}; face unlock disabled: {e}"),
                     |_| {},
                 );
             }

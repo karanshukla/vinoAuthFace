@@ -404,12 +404,12 @@ fn main() {
             }
             [flag] if flag == "--openvino-devices" => run_openvino_devices(),
             _ => {
-                eprintln!("usage: vinoauthface-auth            (PAM mode, reads PAM_USER)");
-                eprintln!("       vinoauthface-auth --verify USER  (test a stored face, requires root)");
-                eprintln!("       vinoauthface-auth --warm-cache   (compile the models into the NPU cache, requires root)");
-                eprintln!("       vinoauthface-auth --enrolled     (exit 0 if you have enrolled a face)");
-                eprintln!("       vinoauthface-auth --build        (print the backend built in: openvino or tract)");
-                eprintln!("       vinoauthface-auth --openvino-devices (load OpenVINO, list what it can run on)");
+                eprintln!("usage: vinoauthface-auth                   PAM mode (reads PAM_USER)");
+                eprintln!("       vinoauthface-auth --verify USER     Test a stored face (requires root)");
+                eprintln!("       vinoauthface-auth --warm-cache      Warm the NPU model cache (requires root)");
+                eprintln!("       vinoauthface-auth --enrolled        Exit 0 if caller is enrolled");
+                eprintln!("       vinoauthface-auth --build           Print compiled backend (openvino or tract)");
+                eprintln!("       vinoauthface-auth --openvino-devices List available OpenVINO devices");
                 std::process::exit(2);
             }
         }

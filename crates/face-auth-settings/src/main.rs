@@ -11,7 +11,7 @@ mod window;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-vinoauthface-settings: the vinoAuthFace settings window
+vinoauthface-settings: configure vinoAuthFace
 
 Usage: vinoauthface-settings [--page face|matching|liveness|camera|models|security|you|about]
 ";
