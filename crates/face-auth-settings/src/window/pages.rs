@@ -14,7 +14,7 @@ impl SettingsWindow {
         widgets::group_label(ui, "Guided enrolment");
         widgets::group_help(
             ui,
-            "Walks you through six poses so face unlock works from everyday angles.",
+            "Captures multiple poses for reliable unlock.",
         );
         if running {
             let mut skip = false;
@@ -80,7 +80,6 @@ impl SettingsWindow {
                 });
             } else {
                 Row::new("Enrol")
-                    .help("Takes about two minutes.")
                     .show(ui, |ui, _| {
                         if ui.add(Button::primary("Start")).clicked() {
                             start = Some(false);
@@ -89,7 +88,7 @@ impl SettingsWindow {
             }
             if enrolled {
                 Row::new("Add poses")
-                    .help("Add more angles without replacing existing scans.")
+                    .help("Add angles without replacing existing scans.")
                     .show(ui, |ui, _| {
                         if ui
                             .add_enabled(!self.confirm_replace, Button::tonal("Add"))
@@ -405,7 +404,7 @@ impl SettingsWindow {
                 false,
                 keys::BIND_CAMERA,
                 "Require enrolled camera",
-                "Only allow cameras matching the USB ID used during enrolment.",
+                "Match the enrolled USB camera ID.",
                 c.bind_camera(),
                 true,
             );
@@ -437,7 +436,7 @@ impl SettingsWindow {
                 }
                 _ => {
                     Row::new("Pinned to a USB port")
-                        .help("Not pinned. Run sudo vinoauthface-pin-camera to lock to a USB port.")
+                        .help("Not pinned. Run sudo vinoauthface-pin-camera to pin a USB port.")
                         .show(ui, |_, _| {});
                 }
             }
@@ -461,7 +460,7 @@ impl SettingsWindow {
         widgets::group_label(ui, "Recognition");
         widgets::group_help(
             ui,
-            "Read-only here. Edit /etc/face-auth.toml to switch models (requires re-enrolment).",
+            "Edit /etc/face-auth.toml to switch models (requires re-enrolment).",
         );
         widgets::group(ui, |ui| {
             self.path(
@@ -656,7 +655,7 @@ impl SettingsWindow {
                 false,
                 keys::ABORT_IF_LID_CLOSED,
                 "Skip with the lid closed",
-                "Disable this if you use an external IR camera while docked.",
+                "Disable for external IR cameras while docked.",
                 c.abort_if_lid_closed(),
                 false,
             );
@@ -774,7 +773,7 @@ impl SettingsWindow {
                 false,
                 keys::SEAL_EMBEDDINGS,
                 "TPM template sealing",
-                "Tie templates to this machine's TPM (applies to new enrolments).",
+                "Bind new templates to this machine's TPM.",
                 c.seal_embeddings(),
                 false,
             );
@@ -797,7 +796,7 @@ impl SettingsWindow {
                 false,
                 keys::UPDATE_CHECK,
                 "Check for updates",
-                "Checks daily for new releases. Never runs during unlock.",
+                "Checks for new releases. Never runs during unlock.",
                 c.update_check(),
                 true,
             );

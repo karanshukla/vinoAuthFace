@@ -39,7 +39,7 @@ pub fn pam_verdict(service: &str, contents: &str) -> Check {
         .collect();
 
     let Some(&first) = ours.first() else {
-        return check(Status::Info, name, "not hooked (deploy.sh hooks it if the service exists)");
+        return check(Status::Info, name, "not hooked");
     };
     if ours.len() > 1 {
         return check(Status::Warn, name, "hooked more than once; every login scans twice");
@@ -159,7 +159,7 @@ pub fn selinux_verdict(enforce: Option<&str>, modules: Option<&str>) -> Check {
             Some(_) => check(
                 Status::Warn,
                 name,
-                "enforcing without the face_auth module: lock screens can't reach the camera (sudo still works); re-run deploy.sh",
+                "enforcing without face_auth module; re-run deploy.sh",
             ),
         },
         Some(_) => check(Status::Info, name, "permissive; lock screens work without the module"),
@@ -215,8 +215,7 @@ pub fn npu_verdict(accel_nodes: usize, compiler: bool) -> Check {
         (_, false) => check(
             Status::Warn,
             "NPU",
-            "no NPU compiler library found; if the driver ships none, nothing compiles for the NPU \
-             (`ovfetch detect`; `ovfetch npu install` fetches it, then `sudo ./deploy.sh` installs it for PAM)",
+            "no NPU compiler library found; run `ovfetch npu install` then `sudo ./deploy.sh`",
         ),
         _ => check(Status::Ok, "NPU", "/dev/accel present, driver compiler found"),
     }
