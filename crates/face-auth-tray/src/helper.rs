@@ -64,7 +64,7 @@ pub const SETTINGS: &[Setting] = &[
             choice(
                 "strict",
                 "Strict",
-                "Stricter match, closer range, 5s lock-screen delay, and stricter liveness.",
+                "Stricter match, closer range, start delay, and stricter liveness.",
             ),
         ],
     },
@@ -73,7 +73,7 @@ pub const SETTINGS: &[Setting] = &[
         title: "Scan time",
         choices: &[
             choice("3s", "3 seconds", ""),
-            choice("5s", "5 seconds", "Default scan duration."),
+            choice("5s", "5 seconds", "Default."),
             choice("8s", "8 seconds", ""),
             choice("12s", "12 seconds", ""),
         ],
@@ -90,7 +90,7 @@ pub const SETTINGS: &[Setting] = &[
         key: "updates",
         title: "Check for updates",
         choices: &[
-            choice("on", "On", "Checks daily for updates."),
+            choice("on", "On", "Checks for updates."),
             choice("off", "Off", "Update checks disabled. Restart the tray to apply."),
         ],
     },
