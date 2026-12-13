@@ -28,10 +28,14 @@ DEVICE="${1:-}"
 if [ -z "$DEVICE" ] && [ -f "$CONFIG_FILE" ]; then
     DEVICE=$(grep -E '^device\s*=' "$CONFIG_FILE" | sed -E 's/^device\s*=\s*"(.*)"\s*$/\1/' || true)
 fi
+if [ -z "$DEVICE" ] && [ -x /usr/local/bin/vinoauthface-auth ]; then
+    DEVICE=$(/usr/local/bin/vinoauthface-auth --device 2>/dev/null || true)
+    [ -n "$DEVICE" ] && echo "No device set in $CONFIG_FILE; pinning the detected IR camera, $DEVICE."
+fi
 if [ -z "$DEVICE" ]; then
     echo "Usage: sudo vinoauthface-pin-camera /dev/videoN"
-    echo "(no device given and none set in $CONFIG_FILE. vinoauthface enroll prints the"
-    echo " exact command with the camera it used; face-camera-diag list shows them all.)"
+    echo "(no device given, none set in $CONFIG_FILE and no IR camera detected. vinoauthface"
+    echo " enroll prints the exact command with the camera it used; face-camera-diag list shows them all.)"
     exit 1
 fi
 

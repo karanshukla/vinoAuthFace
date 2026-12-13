@@ -141,7 +141,7 @@ sudo ./deploy.sh
 sudo vinoauthface-pin-camera /dev/videoN   # or ./pin-camera.sh
 ```
 
-Run this once enrolment and a test unlock work (`vinoauthface enroll` prints the exact command). It creates a `/dev/face-auth-ir` udev symlink and records the camera's physical USB bus path and V4L2 index in `/etc/face-auth.toml`. Re-run if you move or replace the camera. See [security.md](security.md#frame-injection-a-fake-camera).
+Run this once enrolment and a test unlock work (`vinoauthface enroll` prints the exact command). Without `/dev/videoN` it pins the configured `device`, or, if that is unset, the IR camera a scan would auto-detect (`vinoauthface-auth --device` prints it). It creates a `/dev/face-auth-ir` udev symlink and records the camera's physical USB bus path and V4L2 index in `/etc/face-auth.toml`. Re-run if you move or replace the camera. See [security.md](security.md#frame-injection-a-fake-camera).
 
 ## SELinux
 
