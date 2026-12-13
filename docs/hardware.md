@@ -30,8 +30,9 @@ To report working or broken hardware, open a [GitHub issue](https://github.com/k
 Standalone offline diagnostic tool (not installed by `deploy.sh`):
 
 ```bash
-curl -fLO https://github.com/karanshukla/vinoAuthFace/releases/latest/download/vinoauthface-camera-diag-x86_64-unknown-linux-musl
-chmod +x vinoauthface-camera-diag-x86_64-unknown-linux-musl
+curl -fL https://github.com/karanshukla/vinoAuthFace/releases/latest/download/vinoauthface-binaries-x86_64.tar.xz \
+  | tar -xJ vinoauthface-camera-diag-x86_64-unknown-linux-musl
+./vinoauthface-camera-diag-x86_64-unknown-linux-musl list
 ```
 
 Or build from source with `cargo build --release -p face-camera-diag`.

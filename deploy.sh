@@ -649,18 +649,44 @@ else
     printf '    %-10s %s%s%s\n' "" "$DIM" "$DOWNLOAD_BASE" "$RESET"
     DL_DIR="$(mktemp -d)"
     DOWNLOAD_OK=1
-    for asset in vinoauthface-auth-$ASSET_SUFFIX vinoauthface-$ASSET_SUFFIX SHA256SUMS; do
+    # Every release binary is in this one archive, so the release page lists a
+    # few files rather than a dozen. Its members keep their <program>-<target>
+    # names. xz, because the binaries share their embedded models and xz's
+    # window spans files: 38 MB for all of them, less than the CPU build alone
+    # downloaded as loose files.
+    ARCHIVE="vinoauthface-binaries-x86_64.tar.xz"
+    if ! command -v xz &>/dev/null; then
+        XZ_HINT="$(install_hint xz xz-utils xz xz || true)"
+        fail "xz is needed to unpack the release binaries" "${XZ_HINT:-Install xz with your package manager}, then re-run."
+        rm -rf "$DL_DIR"
+        exit 1
+    fi
+    for asset in "$ARCHIVE" SHA256SUMS; do
         curl "${CURL_FLAGS[@]}" --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 20 \
             -o "$DL_DIR/$asset" "$DOWNLOAD_BASE/$asset" || { DOWNLOAD_OK=0; break; }
     done
     if [ "$DOWNLOAD_OK" = 1 ]; then
-        # Both binaries must be listed, not just match: --ignore-missing alone
+        # The archive must be listed, not just match: --ignore-missing alone
         # would pass a file SHA256SUMS never mentions.
         if ! (cd "$DL_DIR" \
-                && grep -E "[ *](vinoauthface-auth|vinoauthface)-$ASSET_SUFFIX\$" SHA256SUMS > want \
-                && [ "$(wc -l < want)" -eq 2 ] \
-                && sha256sum -c --strict --quiet want); then
+                && grep -E "[ *]$ARCHIVE\$" SHA256SUMS > want \
+                && [ "$(wc -l < want)" -eq 1 ] \
+                && sha256sum -c --strict --quiet want \
+                && tar -tJf "$ARCHIVE" > members); then
             fail "Checksum verification failed for the downloaded binaries"
+            rm -rf "$DL_DIR"
+            exit 1
+        fi
+        # unpack <member>...: extracts exactly these names, and only if the
+        # archive has all of them, so nothing else in it lands anywhere. -o:
+        # not the archive's owner, under sudo.
+        unpack() {
+            local m
+            for m in "$@"; do grep -qxF "$m" "$DL_DIR/members" || return 1; done
+            tar -xJof "$DL_DIR/$ARCHIVE" -C "$DL_DIR" -- "$@"
+        }
+        if ! unpack "vinoauthface-auth-$ASSET_SUFFIX" "vinoauthface-$ASSET_SUFFIX"; then
+            fail "The release archive has no vinoauthface-auth-$ASSET_SUFFIX" "Nothing was installed."
             rm -rf "$DL_DIR"
             exit 1
         fi
@@ -676,39 +702,20 @@ else
         else
             ok Download "release binaries, checksums verified"
         fi
-        # Optional: releases before it have none, and without it sealed
-        # templates still unseal everywhere but an SELinux-confined greeter.
-        asset="vinoauthface-unseal-$MUSL_TARGET"
-        if curl "${CURL_FLAGS[@]}" --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 20 \
-                -o "$DL_DIR/$asset" "$DOWNLOAD_BASE/$asset" \
-           && (cd "$DL_DIR" && grep -E "[ *]$asset\$" SHA256SUMS > want-unseal \
-                && [ "$(wc -l < want-unseal)" -eq 1 ] && sha256sum -c --strict --quiet want-unseal); then
-            mv "$DL_DIR/$asset" "$DL_DIR/bin/vinoauthface-unseal"
+        # Optional: without it sealed templates still unseal everywhere but an
+        # SELinux-confined greeter.
+        if unpack "vinoauthface-unseal-$MUSL_TARGET"; then
+            mv "$DL_DIR/vinoauthface-unseal-$MUSL_TARGET" "$DL_DIR/bin/vinoauthface-unseal"
         fi
-        # Separately, so a release without the tray still installs the rest.
-        if [ "$WITH_TRAY" = 1 ]; then
-            TRAY_DL_OK=1
-            for asset in vinoauthface-tray-$MUSL_TARGET vinoauthface-helper-$MUSL_TARGET; do
-                curl "${CURL_FLAGS[@]}" --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 20 \
-                    -o "$DL_DIR/$asset" "$DOWNLOAD_BASE/$asset" || { TRAY_DL_OK=0; break; }
-            done
-            if [ "$TRAY_DL_OK" = 1 ] && (cd "$DL_DIR" \
-                    && grep -E "[ *](vinoauthface-tray|vinoauthface-helper)-$MUSL_TARGET\$" SHA256SUMS > want-tray \
-                    && [ "$(wc -l < want-tray)" -eq 2 ] \
-                    && sha256sum -c --strict --quiet want-tray); then
-                mv "$DL_DIR/vinoauthface-tray-$MUSL_TARGET" "$DL_DIR/bin/vinoauthface-tray"
-                mv "$DL_DIR/vinoauthface-helper-$MUSL_TARGET" "$DL_DIR/bin/vinoauthface-helper"
-            fi
+        # Separately, so an archive without the tray still installs the rest.
+        if [ "$WITH_TRAY" = 1 ] && unpack "vinoauthface-tray-$MUSL_TARGET" "vinoauthface-helper-$MUSL_TARGET"; then
+            mv "$DL_DIR/vinoauthface-tray-$MUSL_TARGET" "$DL_DIR/bin/vinoauthface-tray"
+            mv "$DL_DIR/vinoauthface-helper-$MUSL_TARGET" "$DL_DIR/bin/vinoauthface-helper"
         fi
         # The settings window is the one glibc build (winit and glow load the
-        # desktop's libraries). Optional too: releases before it have none.
-        asset="vinoauthface-settings-$GNU_TARGET"
-        if [ "$WITH_SETTINGS" = 1 ] && [ "$WITH_TRAY" = 1 ] \
-           && curl "${CURL_FLAGS[@]}" --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 20 \
-                -o "$DL_DIR/$asset" "$DOWNLOAD_BASE/$asset" \
-           && (cd "$DL_DIR" && grep -E "[ *]$asset\$" SHA256SUMS > want-settings \
-                && [ "$(wc -l < want-settings)" -eq 1 ] && sha256sum -c --strict --quiet want-settings); then
-            mv "$DL_DIR/$asset" "$DL_DIR/bin/vinoauthface-settings"
+        # desktop's libraries). Optional too.
+        if [ "$WITH_SETTINGS" = 1 ] && [ "$WITH_TRAY" = 1 ] && unpack "vinoauthface-settings-$GNU_TARGET"; then
+            mv "$DL_DIR/vinoauthface-settings-$GNU_TARGET" "$DL_DIR/bin/vinoauthface-settings"
         fi
     elif [ "$PREBUILT" = 1 ]; then
         rm -rf "$DL_DIR"
