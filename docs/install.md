@@ -62,7 +62,7 @@ Every install adds four commands to `/usr/local/bin`:
 
 ### Binary selection
 
-1. `--prebuilt` passed: downloads release binaries (OpenVINO build if OpenVINO is detected, static musl CPU build otherwise).
+1. `--prebuilt` passed: downloads the release's binaries archive and installs from it (OpenVINO build if OpenVINO is detected, static musl CPU build otherwise). Needs `xz`.
 2. OpenVINO + Cargo available: builds the OpenVINO backend from source.
 3. OpenVINO available without Cargo: downloads the prebuilt OpenVINO release binaries.
 4. Existing binaries in `target/`: reuses them unless source files are newer (set `FACE_AUTH_FORCE_BUILD=1` to rebuild).
