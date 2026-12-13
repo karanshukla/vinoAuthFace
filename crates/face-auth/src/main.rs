@@ -335,6 +335,14 @@ fn run_openvino_devices() -> ! {
     }
 }
 
+/// The system config's `device`, else the auto-detected IR sensor: what
+/// `pin-camera.sh` pins when it is given no device.
+fn run_device() -> ! {
+    let config = or_exit(FaceAuthConfig::load_system(), "config error: ");
+    println!("{}", or_exit(config.device(), ""));
+    std::process::exit(0)
+}
+
 /// Does the caller have templates? Exit 0 yes, 1 no, 2 error. For the tray,
 /// which runs as the user and can't open the store. Answers only for the
 /// real uid, from the system config's store path alone.
@@ -403,6 +411,7 @@ fn main() {
                 std::process::exit(0)
             }
             [flag] if flag == "--openvino-devices" => run_openvino_devices(),
+            [flag] if flag == "--device" => run_device(),
             _ => {
                 eprintln!("usage: vinoauthface-auth                   PAM mode (reads PAM_USER)");
                 eprintln!("       vinoauthface-auth --verify USER     Test a stored face (requires root)");
@@ -410,6 +419,7 @@ fn main() {
                 eprintln!("       vinoauthface-auth --enrolled        Exit 0 if caller is enrolled");
                 eprintln!("       vinoauthface-auth --build           Print compiled backend (openvino or tract)");
                 eprintln!("       vinoauthface-auth --openvino-devices List available OpenVINO devices");
+                eprintln!("       vinoauthface-auth --device          Print the camera a scan would use");
                 std::process::exit(2);
             }
         }

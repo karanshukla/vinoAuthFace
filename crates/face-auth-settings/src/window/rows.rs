@@ -12,6 +12,21 @@ fn shown_value(value: f64, step: f64, range: &RangeInclusive<f64>) -> f64 {
     ((value / step).round() * step).clamp(*range.start(), *range.end())
 }
 
+/// The listed camera `path` names, directly or through a symlink such as
+/// pin-camera.sh's `/dev/face-auth-ir` (pinned by
+/// `tests::a_symlink_finds_the_camera_it_points_at`,
+/// `tests::an_unlisted_path_finds_no_camera`).
+fn find_cam<'a>(
+    cams: &'a [Cam],
+    path: &str,
+    resolve: impl Fn(&str) -> Option<std::path::PathBuf>,
+) -> Option<&'a Cam> {
+    cams.iter().find(|c| c.path == path).or_else(|| {
+        let real = resolve(path)?;
+        cams.iter().find(|c| std::path::Path::new(&c.path) == real)
+    })
+}
+
 impl SettingsWindow {
     pub(super) fn number(&mut self, ui: &mut egui::Ui, user: bool, key: Key, n: Num<'_>) {
         let set = self.file(user).is_set(key);
@@ -207,7 +222,7 @@ impl SettingsWindow {
             .raw(keys::DEVICE)
             .and_then(|v| v.as_str())
             .map(str::to_string);
-        let cam = |path: &str| self.cameras.iter().find(|c| c.path == path);
+        let cam = |path: &str| find_cam(&self.cameras, path, |p| std::fs::canonicalize(p).ok());
         let label = |path: &str| match cam(path) {
             Some(c) if c.ir => format!("{} ({path})", c.name),
             Some(c) if c.virtual_ => format!("{} ({path}), virtual", c.name),
@@ -292,5 +307,23 @@ mod tests {
     #[test]
     fn a_value_below_the_range_starts_at_its_floor() {
         assert_eq!(shown_value(0.4, 0.01, &(0.5..=1.0)), 0.5);
+    }
+
+    fn ir_cam(path: &str) -> Cam {
+        Cam { path: path.into(), name: "IR".into(), ir: true, virtual_: false }
+    }
+
+    #[test]
+    fn a_symlink_finds_the_camera_it_points_at() {
+        let cams = [ir_cam("/dev/video0"), ir_cam("/dev/video2")];
+        let found = find_cam(&cams, "/dev/face-auth-ir", |_| Some("/dev/video2".into()));
+        assert_eq!(found.map(|c| c.path.as_str()), Some("/dev/video2"));
+    }
+
+    #[test]
+    fn an_unlisted_path_finds_no_camera() {
+        let cams = [ir_cam("/dev/video2")];
+        assert!(find_cam(&cams, "/dev/face-auth-ir", |_| None).is_none());
+        assert!(find_cam(&cams, "/dev/video9", |_| Some("/dev/video9".into())).is_none());
     }
 }
