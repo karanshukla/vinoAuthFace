@@ -3,12 +3,19 @@
 Releases are numbered consecutively (v2, v3, ...). GitHub's release pages list
 the pull requests in each one; this file says what changed for you.
 
-## [Unreleased]
+## [v21] - 2026-12-22
 
 - **The tray no longer uses CPU while idle.** It read every process in `/proc` five times a second to spot a scan, about 4% of a core. It now sleeps until `vinoauthface-auth` is started (#271).
 - **vinoAuthFace in the app menu opens the settings window**, as in the other vino apps, and starts the tray if it isn't running. The separate *vinoAuthFace Settings* entry is gone from the menu.
 - **Enrol face is gone from the app menu.** Enrol from the settings window's Face page or the tray menu.
 - **The settings sliders are easier to drag** (vino-ui 0.8.1). The handle moves from where you grab it instead of jumping to the pointer, and the bar no longer shifts when the Default button appears.
+- **The settings window installs by default.** `--no-settings` skips it. An existing install that has the tray but no settings window stays that way; pass `--with-settings` once to add it.
+- **`vinoauthface-pin-camera` works with no camera configured.** It pins the IR camera it detects, and the settings window no longer calls a pinned camera "not connected".
+- **The release page has one archive of binaries** instead of ten loose files. The installer, `vinoauthface-upgrade` and the packages work as before. Installing from the archive needs `xz`.
+
+## [v20] - 2026-12-10
+
+- **Dependency updates**, including egui 0.38 for the settings window, and shorter text in the docs and the window.
 
 ## [v19] - 2026-12-05
 
