@@ -5,6 +5,7 @@ Comment=Configure face unlock settings
 Exec=vinoauthface-settings
 Icon=vinoauthface
 Terminal=false
+NoDisplay=true
 Categories=Settings;Security;
 Keywords=face;unlock;IR;camera;biometric;
 StartupWMClass=io.github.karanshukla.vinoauthface.Settings

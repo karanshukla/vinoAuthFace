@@ -5,7 +5,7 @@ nav_order: 8
 
 # Settings window
 
-`vinoauthface-settings` is a GUI for editing `/etc/face-auth.toml` and `~/.config/face-auth.toml`. It runs as your user and does not participate in authentication.
+`vinoauthface-settings`, or **vinoAuthFace** in the app menu, is a GUI for editing `/etc/face-auth.toml` and `~/.config/face-auth.toml`. It runs as your user and does not participate in authentication.
 
 ```bash
 vinoauthface-settings    # or --page face|matching|liveness|camera|models|security|you|about

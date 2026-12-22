@@ -74,9 +74,7 @@ pub fn build(tray: &Tray) -> Vec<MenuItem<Tray>> {
         if s.settings_window {
             // The window does its own pkexec, so it opens while an action runs.
             menu.push(item("Settings…", MenuIcon::Settings.name(), true, |_| {
-                if let Err(e) = Command::new(SETTINGS_WINDOW).stdin(Stdio::null()).spawn() {
-                    eprintln!("vinoauthface-tray: cannot start {SETTINGS_WINDOW}: {e}");
-                }
+                open_settings_window();
             }));
         } else {
             menu.push(
@@ -99,6 +97,12 @@ pub fn build(tray: &Tray) -> Vec<MenuItem<Tray>> {
         }));
         escape_underscores(&mut menu);
         menu
+}
+
+pub fn open_settings_window() {
+    if let Err(e) = Command::new(SETTINGS_WINDOW).stdin(Stdio::null()).spawn() {
+        eprintln!("vinoauthface-tray: cannot start {SETTINGS_WINDOW}: {e}");
+    }
 }
 
 fn info(label: String) -> MenuItem<Tray> {

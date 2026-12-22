@@ -3,6 +3,10 @@
 Releases are numbered consecutively (v2, v3, ...). GitHub's release pages list
 the pull requests in each one; this file says what changed for you.
 
+## [Unreleased]
+
+- **vinoAuthFace in the app menu opens the settings window**, as in the other vino apps, and starts the tray if it isn't running. The separate *vinoAuthFace Settings* entry is gone from the menu.
+
 ## [v19] - 2026-12-05
 
 - **When the NPU can't be used, scans run on the CPU instead of failing.** An NPU the greeter can't open (a stale SELinux label, a driver update, another process holding it) used to fail every scan. The models now compile for the CPU: same models and templates, only slower. The PAM binary logs the fallback to authpriv, and `doctor` checks each `/dev/accel` node's label.
