@@ -21,8 +21,9 @@ mod app {
 use app::tray::Tray;
 use face_auth_core::{user, FaceAuthConfig};
 use face_auth_tray::single_instance;
-use face_auth_tray::status::Status;
+use face_auth_tray::status::{Status, SETTINGS_WINDOW};
 use ksni::blocking::TrayMethods;
+use std::path::Path;
 use std::sync::mpsc;
 
 /// Leaves the launching terminal: a tray started from a shell would otherwise
@@ -54,6 +55,11 @@ fn detach_from_terminal() {
 
 fn main() -> anyhow::Result<()> {
     detach_from_terminal();
+    // The app menu's entry. Before the lock, so it opens with a tray already running. A tray
+    // installed without the window just starts.
+    if std::env::args().nth(1).as_deref() == Some("--settings") && Path::new(SETTINGS_WINDOW).exists() {
+        app::menu::open_settings_window();
+    }
     let _instance = match single_instance::lock_path().map(|p| single_instance::acquire(&p)) {
         Some(Ok(Some(held))) => Some(held),
         Some(Ok(None)) => return Ok(()),

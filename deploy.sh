@@ -940,7 +940,7 @@ if [ -n "$TRAY_SRC" ]; then
     install -D -o root -g root -m 0755 "$TRAY_SRC/vinoauthface-helper" /usr/local/libexec/vinoauthface-helper
     install -Dm644 "$TRAY_DATA/io.github.karanshukla.vinoauthface.policy" \
         "$POLKIT_ACTIONS_DIR/io.github.karanshukla.vinoauthface.policy"
-    install -Dm644 "$TRAY_DATA/vinoauthface-tray.desktop" /etc/xdg/autostart/vinoauthface-tray.desktop
+    install -Dm644 "$TRAY_DATA/vinoauthface-tray-autostart.desktop" /etc/xdg/autostart/vinoauthface-tray.desktop
     install -Dm644 "$TRAY_DATA/vinoauthface-tray.desktop" /usr/local/share/applications/vinoauthface-tray.desktop
     install -Dm644 "$TRAY_DATA/vinoauthface-enrol.desktop" /usr/local/share/applications/vinoauthface-enrol.desktop
     install -Dm644 "$TRAY_DATA/vinoauthface.svg" /usr/local/share/icons/hicolor/scalable/apps/vinoauthface.svg
@@ -1364,7 +1364,7 @@ else
     printf '  %-10s %s\n' "Camera" "once unlock works: sudo vinoauthface-pin-camera /dev/videoN (vinoauthface enroll prints it)"
 fi
 if [ -x "$BIN_DIR/vinoauthface-settings" ]; then
-    printf '  %-10s %s\n' "Settings" "vinoauthface-settings, or \"vinoAuthFace settings\" in the app launcher"
+    printf '  %-10s %s\n' "Settings" "vinoauthface-settings, or \"vinoAuthFace\" in the app launcher"
 elif [ -x "$BIN_DIR/vinoauthface-tray" ]; then
     printf '  %-10s %s\n' "Settings" "no settings window: install again with --with-settings to add it"
 fi

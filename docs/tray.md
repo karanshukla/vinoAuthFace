@@ -18,14 +18,14 @@ Privileged actions invoke `pkexec`, which requires a polkit agent:
 
 ## Install
 
-Installed by default (skip with `--no-tray` or `FACE_AUTH_TRAY=0`). Starts at login via `/etc/xdg/autostart/vinoauthface-tray.desktop`, or run `vinoauthface-tray` directly (single-instance per session).
+Installed by default (skip with `--no-tray` or `FACE_AUTH_TRAY=0`). Starts at login via `/etc/xdg/autostart/vinoauthface-tray.desktop`, or run `vinoauthface-tray` directly (single-instance per session). **vinoAuthFace** in the app menu runs `vinoauthface-tray --settings`: it opens the [settings window](settings.md) if installed, and starts the tray if it isn't running.
 
 | File | Purpose |
 |---|---|
 | `/usr/local/bin/vinoauthface-tray` | Tray application |
 | `/usr/local/libexec/vinoauthface-helper` | Root helper invoked via `pkexec` |
 | `/usr/share/polkit-1/actions/io.github.karanshukla.vinoauthface.policy` | Polkit actions (`/usr/local/share/polkit-1/actions` on read-only `/usr`) |
-| `/etc/xdg/autostart/vinoauthface-tray.desktop` | Autostart entry |
+| `/etc/xdg/autostart/vinoauthface-tray.desktop` | Autostart entry (tray only) |
 | `/usr/local/share/applications/vinoauthface-{tray,enrol}.desktop` | Desktop launchers |
 | `/usr/local/share/face-auth/{login,setting}-mode.sh` | Login screen and Settings menu helpers |
 

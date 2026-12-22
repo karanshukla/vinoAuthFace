@@ -31,7 +31,7 @@ contents:
     file_info: { mode: 0755, owner: root, group: root }
   - src: stage/data/io.github.karanshukla.vinoauthface.policy
     dst: /usr/share/polkit-1/actions/io.github.karanshukla.vinoauthface.policy
-  - src: stage/data/vinoauthface-tray.desktop
+  - src: stage/data/vinoauthface-tray-autostart.desktop
     dst: /etc/xdg/autostart/vinoauthface-tray.desktop
   - src: stage/data/vinoauthface-tray.desktop
     dst: /usr/share/applications/vinoauthface-tray.desktop

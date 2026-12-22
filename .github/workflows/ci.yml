@@ -303,7 +303,9 @@ jobs:
           # 11 fixed verbs plus one per Settings choice (helper.rs checks the policy against its table).
           test "$(grep -c 'exec.argv1' "$policy")" = 22
           test "$(grep -c '<allow_active>auth_admin</allow_active>' "$policy")" = 22
-          test -f /etc/xdg/autostart/vinoauthface-tray.desktop
+          # The app menu opens the settings window; login starts only the tray.
+          grep -qx 'Exec=/usr/local/bin/vinoauthface-tray' /etc/xdg/autostart/vinoauthface-tray.desktop
+          grep -qx 'Exec=/usr/local/bin/vinoauthface-tray --settings' /usr/local/share/applications/vinoauthface-tray.desktop
           test -f /usr/local/share/applications/vinoauthface-enrol.desktop
           test -f /usr/local/share/icons/hicolor/scalable/apps/vinoauthface.svg
           test -f /usr/local/share/icons/hicolor/symbolic/apps/vinoauthface-symbolic.svg
