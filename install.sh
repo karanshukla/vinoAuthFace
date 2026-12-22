@@ -28,9 +28,9 @@ RELEASE_REPO="karanshukla/vinoAuthFace"
 BUNDLE="vinoauthface-source.tar.gz"
 
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
-    BOLD=$'\e[1m' DIM=$'\e[2m' GREEN=$'\e[32m' RED=$'\e[31m' RESET=$'\e[0m'
+    BOLD=$'\e[1m' DIM=$'\e[2m' GREEN=$'\e[32m' YELLOW=$'\e[33m' RED=$'\e[31m' RESET=$'\e[0m'
 else
-    BOLD="" DIM="" GREEN="" RED="" RESET=""
+    BOLD="" DIM="" GREEN="" YELLOW="" RED="" RESET=""
 fi
 ok()   { printf '  %s✓%s %-10s %s\n' "$GREEN" "$RESET" "$1" "$2"; }
 step() { printf '  %s… %s%s\n' "$DIM" "$1" "$RESET"; }
@@ -39,6 +39,14 @@ fail() {
     shift
     local line
     for line in "$@"; do printf '  %s\n' "$line" >&2; done
+}
+
+# Run as a file from a git checkout. Piped into bash there is no file, and the
+# copy vinoauthface-upgrade runs has no .git beside it.
+run_from_checkout() {
+    local self="$0"
+    [ "${self##*/}" = install.sh ] && [ -f "$self" ] || return 1
+    [ -e "$(dirname "$(readlink -f "$self")")/.git" ]
 }
 
 main() {
@@ -74,6 +82,10 @@ main() {
     done
 
     printf '%svinoAuthFace install%s\n' "$BOLD" "$RESET"
+    if run_from_checkout; then
+        printf '  %s!%s %-10s %s\n' "$YELLOW" "$RESET" Source "This installs a release, not this checkout."
+        printf '    %-10s %s\n' "" "To build the checkout instead: sudo ./deploy.sh"
+    fi
 
     if [ -z "$tag" ]; then
         if [ -n "${FACE_AUTH_DEPLOY_RELEASE_BASE:-}" ]; then
