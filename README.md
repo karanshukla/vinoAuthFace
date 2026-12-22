@@ -1,80 +1,60 @@
-<p align="center"><img src="docs/assets/banner.png" alt="vinoAuthFace: IR camera face unlock for Linux" width="100%"></p>
+<p align="center"><img src="crates/face-auth-tray/data/vinoauthface.svg" width="96" height="96" alt="vinoAuthFace logo"></p>
 
-# vinoAuthFace
+<h1 align="center">vinoAuthFace</h1>
 
-Windows Hello-style face unlock for Linux using PAM and an IR camera. Works on immutable distros (Bazzite, Bluefin, Fedora Silverblue, Fedora Kinoite) with no background daemon, systemd unit, or D-Bus service.
+<p align="center">Windows Hello-style face unlock for Linux.</p>
 
-- Unlocks `sudo`, polkit prompts, and GNOME, KDE, COSMIC, Sway, and Hyprland lock screens
-- Ships as a static musl binary installed under `/usr/local`, `/etc`, and `/var/lib`
-- Supports an optional OpenVINO backend for Intel NPUs
+<p align="center"><img src="docs/assets/demo.svg" width="800" alt="In a terminal, sudo whoami prints Looking for your face, the infrared light by the webcam comes on, and the command runs as root with no password. Then the lock screen opens the same way."></p>
 
-Fork of [authFace](https://github.com/pfalkingham/authFace), adding motion liveness, failed-match lockout, camera pinning, a tray icon, a settings GUI, and OpenVINO support. See [what this fork adds](docs/architecture.md#relationship-to-upstream).
+Look at your laptop and `sudo` runs. vinoAuthFace uses your infrared camera to unlock `sudo`, the lock screen and admin prompts. If it doesn't recognise you, you type your password like before.
 
-> Face unlock is a convenience layer over your password, which always remains available as a fallback. Active near-IR cameras reject phone screens and ordinary printed photos. See [docs/security.md](docs/security.md) for the threat model.
+Based on [authFace](https://github.com/pfalkingham/authFace) by pfalkingham. See [what this fork adds](docs/architecture.md#relationship-to-upstream).
 
-## Quick start
+## What it does
 
-You need a Windows Hello-style IR camera supported by `uvcvideo` (check [docs/hardware.md](docs/hardware.md) if unsure).
+- Unlocks `sudo`, polkit prompts, and the GNOME, KDE, COSMIC, Sway and Hyprland lock screens ([full list](docs/pam.md)).
+- Checks for movement, so a still photo doesn't pass.
+- Backs off after failed matches, and can be locked to one physical camera.
+- Works on immutable distros: Bazzite, Bluefin, Silverblue and Kinoite.
+- Runs only when something asks for your password. There is no background service, only an optional tray icon.
+- Uses your Intel NPU if OpenVINO is installed, and the CPU if not.
+
+> [!IMPORTANT]
+> This is a convenience on top of your password, not a replacement for it. Phone screens and ordinary printed photos don't work on an infrared camera, but a realistic 3D mask, or a photo printed for infrared and moved by hand, might. Read the [security model](docs/security.md) before you rely on it.
+
+## Install
 
 ```bash
-# 1. Install the latest release
+# 1. Install
 curl -fsSL https://github.com/karanshukla/vinoAuthFace/releases/latest/download/install.sh | sudo bash
 
 # 2. Enrol your face
 sudo vinoauthface enroll --user $USER
 
-# 3. Test authentication
+# 3. Try it
 sudo -k && sudo true
 
-# 4. Pin the camera to its USB port (enroll prints the exact device)
+# 4. Lock it to your camera (enroll prints the device)
 sudo vinoauthface-pin-camera /dev/videoN
 ```
 
-Pass installer flags after `bash -s --`, for example `--no-settings` to skip the settings GUI or `--no-tray` to skip both it and the tray icon. If [ovfetch](https://github.com/karanshukla/ovfetch) or OpenVINO is installed, the installer picks the OpenVINO NPU build automatically. To build from source, clone the repo and run `sudo ./deploy.sh`. See [docs/install.md](docs/install.md) for all options.
+You get a settings window and a tray icon too. Skip them with `--no-settings` or `--no-tray` after `bash -s --`. To build from source, clone the repo and run `sudo ./deploy.sh`. [Installing](docs/install.md) has every option.
 
-If your face does not match, the camera is unavailable, or lockout is active, PAM falls through to your password.
-
-## Supported PAM services
-
-| Where | PAM service |
+| To | Run |
 |---|---|
-| `sudo` | `sudo` |
-| GNOME lock screen | `gdm-password` |
-| KDE lock screen | `kde-fingerprint` (or `kde-smartcard`) |
-| KDE login screen (opt-in: [off, both, or face](docs/pam.md#login-screen)) | `plasmalogin-fingerprint`, `plasmalogin`, or `sddm` |
-| COSMIC lock screen and greeter | `cosmic-greeter` |
-| swaylock | `swaylock` |
-| hyprlock | `hyprlock` |
-| polkit (`pkexec`, system settings, Bitwarden) | `polkit-1` |
+| Upgrade | `sudo vinoauthface-upgrade` |
+| Uninstall | `sudo vinoauthface-uninstall` (add `--purge` to delete your face data too) |
 
-See [docs/pam.md](docs/pam.md) for desktop-specific behaviour.
+## Requirements
 
-## Uninstall
+- A Windows Hello-style infrared camera that works with `uvcvideo`. A normal webcam won't do. [Check yours](docs/hardware.md).
 
-```bash
-sudo vinoauthface-uninstall           # keeps your face templates
-sudo vinoauthface-uninstall --purge   # also removes face templates and the face-auth group
-```
+## Docs
 
-## Documentation
+[Installing](docs/install.md) · [Configuration](docs/configuration.md) · [Where it works](docs/pam.md) · [Hardware](docs/hardware.md) · [Troubleshooting](docs/troubleshooting.md) · [Tray icon](docs/tray.md) · [Settings window](docs/settings.md) · [Security model](docs/security.md) · [Architecture](docs/architecture.md) · [Packages](docs/packaging.md) · [Releasing](docs/releasing.md) · [Comment style](docs/comment-style.md)
 
-- [Installing](docs/install.md) — release installer, `deploy.sh`, building from source, OpenVINO/NPU, SELinux
-- [Configuration and enrolment](docs/configuration.md) — config layering, user overrides, `mbf` vs `r50`
-- [PAM integration](docs/pam.md) — PAM services, KDE lock/login screens, polkit, Bitwarden, keyrings
-- [Hardware and diagnostics](docs/hardware.md) — supported cameras and `vinoauthface-camera-diag`
-- [Troubleshooting](docs/troubleshooting.md) — diagnostics, logs, common issues
-- [Tray icon](docs/tray.md) — status indicator, quick actions, and menu settings
-- [Settings window](docs/settings.md) — GUI for system/user configs, guided enrolment, and cleanup
-- [Security model](docs/security.md) — trust model, TPM sealing, spoofing, camera pinning
-- [Architecture](docs/architecture.md) — pipeline, models, layout, upstream differences
-- [Packages](docs/packaging.md) — `.deb` and `.rpm` packages
-- [Releasing](docs/releasing.md) — release tags and `scripts/release.sh`
-- [Comment style](docs/comment-style.md) — code comment guidelines
-
-See [CHANGELOG.md](CHANGELOG.md) for release history and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+[Report a vulnerability](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## License
 
-Source code is licensed under the MIT License.
-
-The downloaded ONNX models (`det_500m.onnx`, `w600k_mbf.onnx`, `w600k_r50.onnx`) are InsightFace weights licensed for **non-commercial research use only**. See [docs/architecture.md](docs/architecture.md#models) for details.
+The code is MIT. The face models it downloads (`det_500m.onnx`, `w600k_mbf.onnx`, `w600k_r50.onnx`) are InsightFace's, and they are for **non-commercial research use only** ([details](docs/architecture.md#models)). Part of [vinoPilot](https://vinopilot.ca): Copilot+ PC features for Linux, running locally on an Intel NPU.
