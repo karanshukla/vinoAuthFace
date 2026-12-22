@@ -38,12 +38,11 @@ impl SettingsWindow {
             .help(&n.help)
             .tone(n.tone)
             .show(ui, |ui, named| {
-                // Only while it says something the default doesn't.
-                let differs = (before - n.default).abs() >= step / 2.0;
-                if set
-                    && differs
-                    && a11y::for_what(ui.add(Button::ghost("Default").small()), n.title).clicked()
-                {
+                // Only while it says something the default doesn't. Hidden, it keeps its space,
+                // so the bar stays put under a drag.
+                let resets = set && (before - n.default).abs() >= step / 2.0;
+                let reset = ui.add_visible(resets, Button::ghost("Default").small());
+                if resets && a11y::for_what(reset, n.title).clicked() {
                     out = Some(None);
                 }
                 let response = slider(ui, named, &mut v, &n);
