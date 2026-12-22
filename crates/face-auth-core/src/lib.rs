@@ -339,7 +339,7 @@ impl FaceAuth {
             tracing::debug!(ratio = face_box.size_ratio(), "face too small");
             return Err(FaceAuthError::NoFaceDetected.into());
         }
-        if !record_pending_failure(user, &embeddings_dir) {
+        if !record_pending_failure(user, &embeddings_dir)? {
             return Ok(false);
         }
 
@@ -456,7 +456,7 @@ impl FaceAuth {
             }
             if !attempt_counted {
                 attempt_counted = true;
-                if !record_pending_failure(user, &embeddings_dir) {
+                if !record_pending_failure(user, &embeddings_dir)? {
                     return Ok(false);
                 }
             }
@@ -692,22 +692,19 @@ impl FaceAuth {
 /// is killed (whoever runs `sudo` can kill its `pam_exec` child) is still
 /// counted; a match resets it. A scan with no face is never an attempt.
 ///
-/// `false` when another process holds the state lock: going on uncounted is
-/// the parallel-scan bypass the lock closes. Any other write failure goes on
-/// uncounted rather than becoming an error (pinned by
-/// `tests::a_held_lock_declines_the_scan`,
-/// `tests::a_failed_write_proceeds_uncounted_by_design`).
-fn record_pending_failure(user: &str, embeddings_dir: &std::path::Path) -> bool {
+/// A scan that can't be counted doesn't run: the caller can make the write
+/// fail (resource limits are inherited), and the password still works.
+/// `false` when another process holds the state lock, an error for anything
+/// else (pinned by `tests::a_held_lock_declines_the_scan`,
+/// `tests::a_failed_write_stops_the_scan`).
+fn record_pending_failure(user: &str, embeddings_dir: &std::path::Path) -> Result<bool> {
     match lockout::record_failure(user, embeddings_dir) {
-        Ok(()) => true,
+        Ok(()) => Ok(true),
         Err(e) if e.is::<lockout::LockBusy>() => {
             tracing::warn!("{e}; declining this scan");
-            false
+            Ok(false)
         }
-        Err(e) => {
-            tracing::warn!("could not update lockout state: {e}");
-            true
-        }
+        Err(e) => Err(e.context("scan stopped: the attempt could not be recorded for the lockout")),
     }
 }
 
@@ -834,8 +831,8 @@ mod tests {
     fn a_counted_attempt_proceeds_and_a_match_clears_it() {
         let dir = crate::test_support::tmpdir("counted");
         std::fs::create_dir(dir.join("alice")).unwrap();
-        assert!(record_pending_failure("alice", &dir));
-        assert!(record_pending_failure("alice", &dir));
+        assert!(record_pending_failure("alice", &dir).unwrap());
+        assert!(record_pending_failure("alice", &dir).unwrap());
         assert_eq!(lockout::peek("alice", &dir, &lockout::LockoutPolicy::default()).0, 2);
         record_success("alice", &dir);
         assert_eq!(lockout::peek("alice", &dir, &lockout::LockoutPolicy::default()).0, 0);
@@ -843,9 +840,9 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_write_proceeds_uncounted_by_design() {
+    fn a_failed_write_stops_the_scan() {
         let dir = crate::test_support::tmpdir("nostore");
-        assert!(record_pending_failure("alice", &dir));
+        assert!(record_pending_failure("alice", &dir).is_err());
         assert!(!dir.join("alice").exists());
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -858,7 +855,7 @@ mod tests {
         std::fs::create_dir_all(&lockout_dir).unwrap();
         let held = std::fs::File::create(lockout_dir.join("state.lock")).unwrap();
         assert_eq!(unsafe { libc::flock(held.as_raw_fd(), libc::LOCK_EX) }, 0);
-        assert!(!record_pending_failure("alice", &dir));
+        assert!(!record_pending_failure("alice", &dir).unwrap());
         drop(held);
         assert_eq!(lockout::peek("alice", &dir, &lockout::LockoutPolicy::default()).0, 0);
         std::fs::remove_dir_all(&dir).unwrap();

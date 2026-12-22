@@ -10,6 +10,7 @@ const MAX_ANCESTRY_DEPTH: usize = 64;
 #[derive(Debug, PartialEq, Eq)]
 pub enum SkipReason {
     SshSession,
+    RemoteLogin,
     LidClosed,
 }
 
@@ -17,6 +18,7 @@ impl std::fmt::Display for SkipReason {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             SkipReason::SshSession => "running under an SSH session",
+            SkipReason::RemoteLogin => "the account also has a remote login session",
             SkipReason::LidClosed => "laptop lid is closed",
         })
     }
@@ -113,6 +115,43 @@ pub fn under_ssh(proc_root: &Path, pid: u32) -> bool {
         pid = ppid;
     }
     pid > 1
+}
+
+/// Does any of `uids` have a remote login session, by logind's state files
+/// under `sessions_dir` (`/run/systemd/sessions`)?
+///
+/// [`under_ssh`] only sees ancestors, and a process can leave its login's
+/// process tree (a user service, a reattached tmux). It can't be traced back
+/// to one login, so any remote session of the account counts. logind drops
+/// the session once its last process exits: one that moved out and outlived
+/// it is not seen.
+///
+/// No directory means no logind, or nobody logged in. A session that can't be
+/// read counts as remote, one that ended while we looked doesn't (pinned by
+/// `tests::a_remote_session_of_the_account_counts`,
+/// `tests::local_and_other_accounts_sessions_do_not_count`,
+/// `tests::an_unreadable_session_counts_as_remote`).
+pub fn has_remote_session(sessions_dir: &Path, uids: &[u32]) -> bool {
+    let entries = match std::fs::read_dir(sessions_dir) {
+        Ok(entries) => entries,
+        Err(e) => return e.kind() != std::io::ErrorKind::NotFound,
+    };
+    entries.flatten().any(|entry| {
+        // Older logind keeps a FIFO (`<id>.ref`) beside each session: opening it blocks.
+        if !entry.file_type().is_ok_and(|t| t.is_file()) {
+            return false;
+        }
+        match std::fs::read_to_string(entry.path()) {
+            Ok(state) => is_remote_session_of(&state, uids),
+            Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+        }
+    })
+}
+
+fn is_remote_session_of(state: &str, uids: &[u32]) -> bool {
+    let field = |key: &str| state.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix('='));
+    field("REMOTE") == Some("1")
+        && field("UID").and_then(|uid| uid.parse().ok()).is_some_and(|uid| uids.contains(&uid))
 }
 
 /// Field 4 of `/proc/<pid>/stat`. Parsed after the *last* `)`, since the
@@ -269,6 +308,39 @@ mod tests {
         assert_eq!(locker_pid(&root, 600), 600);
         assert_eq!(locker_pid(&root, 602), 602);
         assert_eq!(locker_pid(&root, 699), 699);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    fn fake_session(root: &Path, id: &str, uid: u32, remote: u8) {
+        std::fs::write(root.join(id), format!("# private\nUID={uid}\nACTIVE=1\nREMOTE={remote}\nCLASS=user\n")).unwrap();
+    }
+
+    #[test]
+    fn a_remote_session_of_the_account_counts() {
+        let root = temp_dir("remote");
+        fake_session(&root, "2", 1000, 0);
+        fake_session(&root, "7", 1000, 1);
+        assert!(has_remote_session(&root, &[1000]));
+        assert!(has_remote_session(&root, &[0, 1000]));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn local_and_other_accounts_sessions_do_not_count() {
+        let root = temp_dir("notremote");
+        assert!(!has_remote_session(&root.join("missing"), &[1000]));
+        fake_session(&root, "2", 1000, 0);
+        fake_session(&root, "7", 1001, 1);
+        std::fs::create_dir(root.join("8.ref")).unwrap();
+        assert!(!has_remote_session(&root, &[1000]));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn an_unreadable_session_counts_as_remote() {
+        let root = temp_dir("badsession");
+        std::fs::write(root.join("3"), b"UID=1000\n\xff\n").unwrap();
+        assert!(has_remote_session(&root, &[1000]));
         std::fs::remove_dir_all(&root).unwrap();
     }
 

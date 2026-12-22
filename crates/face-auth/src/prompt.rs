@@ -10,6 +10,7 @@
 
 use std::fs::{File, OpenOptions};
 use std::io::Write;
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::{FileTypeExt, MetadataExt, OpenOptionsExt};
 use std::path::Path;
 
@@ -29,18 +30,11 @@ pub fn relayed() -> bool {
 }
 
 impl ScanPrompt {
-    /// Show the placeholder on the caller's terminal. The controlling
-    /// terminal is tried first; if the child has lost it, `PAM_TTY` is used,
-    /// but only when it is a real terminal node owned by the account being
-    /// authenticated (see `open_pam_tty`). With no terminal, one line goes to
+    /// Show the placeholder on the caller's terminal (see [`caller_tty`]). With no terminal, one line goes to
     /// `relay` (stdout when `relayed()`); with neither, this is a no-op. A
     /// terminal wins over the relay so `sudo` doesn't print the line twice.
     pub fn show(pam_tty: Option<&str>, uid: u32, relay: Option<&mut dyn Write>) -> Self {
-        let tty = OpenOptions::new()
-            .write(true)
-            .open("/dev/tty")
-            .ok()
-            .or_else(|| pam_tty.and_then(|p| open_pam_tty(p, uid)));
+        let tty = caller_tty(pam_tty, uid);
         if tty.is_none() {
             if let Some(out) = relay {
                 // Flushed: each line is a PAM message, and a pipe is
@@ -61,9 +55,21 @@ impl ScanPrompt {
     }
 }
 
+/// The caller's terminal, for reading and writing. `pam_exec` calls `setsid`
+/// before running us, so `/dev/tty` normally fails and `PAM_TTY` is what
+/// finds it (pinned by `tests::pam_tty_owned_by_the_account_is_opened_blocking`).
+pub fn caller_tty(pam_tty: Option<&str>, uid: u32) -> Option<File> {
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open("/dev/tty")
+        .ok()
+        .or_else(|| pam_tty.and_then(|p| open_pam_tty(p, uid)))
+}
+
 /// `PAM_TTY` is caller supplied, so it is only opened when it names a terminal
 /// device, is not a symlink, and belongs to `uid`: the worst a caller can do
-/// is print a fixed line on their own terminal.
+/// is have fixed lines printed, and a key read, on their own terminal.
 fn open_pam_tty(path: &str, uid: u32) -> Option<File> {
     let p = Path::new(path);
     let in_dev = p.starts_with("/dev/pts/") || p.starts_with("/dev/tty");
@@ -71,12 +77,27 @@ fn open_pam_tty(path: &str, uid: u32) -> Option<File> {
         return None;
     }
     let file = OpenOptions::new()
+        .read(true)
         .write(true)
         .custom_flags(libc::O_NOCTTY | libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .open(p)
         .ok()?;
     let meta = file.metadata().ok()?;
-    (meta.file_type().is_char_device() && meta.uid() == uid).then_some(file)
+    if !meta.file_type().is_char_device() || meta.uid() != uid {
+        return None;
+    }
+    set_blocking(&file).ok()?;
+    Some(file)
+}
+
+/// `O_NONBLOCK` is only for the open: with it, waiting for a key returns at once.
+fn set_blocking(file: &File) -> std::io::Result<()> {
+    let fd = file.as_raw_fd();
+    let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+    if flags < 0 || unsafe { libc::fcntl(fd, libc::F_SETFL, flags & !libc::O_NONBLOCK) } < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 impl Drop for ScanPrompt {
@@ -125,6 +146,19 @@ mod tests {
         assert!(open_pam_tty("/etc/passwd", uid).is_none());
         assert!(open_pam_tty("/dev/pts/../null", uid).is_none());
         assert!(open_pam_tty("/dev/null", uid).is_none());
+    }
+
+    #[test]
+    fn pam_tty_owned_by_the_account_is_opened_blocking() {
+        let (_master, slave) = pty();
+        let path = std::fs::read_link(format!("/proc/self/fd/{}", slave.as_raw_fd())).unwrap();
+        let path = path.to_str().unwrap();
+        let uid = slave.metadata().unwrap().uid();
+        let tty = open_pam_tty(path, uid).expect("our own terminal opens");
+        let flags = unsafe { libc::fcntl(tty.as_raw_fd(), libc::F_GETFL) };
+        assert_eq!(flags & libc::O_NONBLOCK, 0);
+        assert_eq!(flags & libc::O_ACCMODE, libc::O_RDWR);
+        assert!(open_pam_tty(path, uid + 1).is_none(), "someone else's terminal");
     }
 
     #[test]

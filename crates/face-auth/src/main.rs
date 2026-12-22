@@ -59,10 +59,19 @@ fn rhost_is_local(rhost: &str) -> bool {
 /// camera behind a closed lid. Checked before `FaceAuth::new`, which loads
 /// both models, so the fallback to password is immediate. Never recorded as
 /// a lockout failure: no face was presented.
-fn skip_reason(config: &FaceAuthConfig) -> Option<SkipReason> {
+///
+/// A remote login elsewhere in the account (`uids`: caller and target) only
+/// stops elevation: the lock screen is answered by whoever is at the desk.
+fn skip_reason(config: &FaceAuthConfig, surface: environment::Surface, uids: &[u32]) -> Option<SkipReason> {
     let proc_root = Path::new("/proc");
     if config.abort_if_ssh() && environment::under_ssh(proc_root, std::process::id()) {
         return Some(SkipReason::SshSession);
+    }
+    if config.abort_if_ssh()
+        && surface == environment::Surface::Elevation
+        && environment::has_remote_session(Path::new("/run/systemd/sessions"), uids)
+    {
+        return Some(SkipReason::RemoteLogin);
     }
     if config.abort_if_lid_closed() && environment::lid_closed(Path::new("/proc/acpi/button/lid")) {
         let docked_with_external_camera = config
@@ -451,14 +460,14 @@ fn main() {
         }
     }
 
-    if let Some(reason) = skip_reason(&config) {
+    let pam_service = env::var("PAM_SERVICE").ok();
+    let surface = environment::classify_pam_service(pam_service.as_deref());
+    if let Some(reason) = skip_reason(&config, surface, &[caller, info.uid]) {
         fail_auth(&format!("skipping face authentication: {reason}"));
     }
 
     let scan_duration = config.scan_duration_ms();
     let scan_interval = config.scan_interval_ms();
-    let pam_service = env::var("PAM_SERVICE").ok();
-    let surface = environment::classify_pam_service(pam_service.as_deref());
     let confirm = config.require_confirmation_for(surface);
     let store_kind = if config.seal_embeddings() { "sealed" } else { "plaintext" };
     let service = pam_service.as_deref().unwrap_or("?");
@@ -491,13 +500,14 @@ fn main() {
 
     let mut stdout = std::io::stdout();
     let relay = relayed.then_some(&mut stdout as &mut dyn std::io::Write);
-    let scanning = prompt::ScanPrompt::show(env::var("PAM_TTY").ok().as_deref(), info.uid, relay);
+    let pam_tty = env::var("PAM_TTY").ok();
+    let scanning = prompt::ScanPrompt::show(pam_tty.as_deref(), info.uid, relay);
     let result = auth.authenticate_prepared(&info.name, prepared, scan_duration, scan_interval);
     drop(scanning);
     tracing::debug!(total = ?t0.elapsed(), "scan finished");
 
     match result {
-        Ok(true) if confirm => match check_confirmation(confirm::ask(&info.name), pam_service.as_deref()) {
+        Ok(true) if confirm => match check_confirmation(confirm::ask(&info.name, pam_tty.as_deref(), info.uid), pam_service.as_deref()) {
             Ok(audit_what) => {
                 audit(libc::LOG_INFO, &outcome(audit_what));
                 std::process::exit(0)
@@ -524,7 +534,7 @@ fn main() {
 /// Only `polkit-1` (a desktop polkit agent dialog, which runs without a
 /// controlling terminal) may proceed on [`confirm::Outcome::NoTerminal`].
 /// CLI elevation tools (`sudo`, `su`, `doas`, `run0`, `pkexec`, etc.) must
-/// fail closed if the caller detached from `/dev/tty` via `setsid`.
+/// fail closed if the caller has no terminal (a background `setsid sudo`).
 fn check_confirmation(
     outcome: confirm::Outcome,
     pam_service: Option<&str>,

@@ -14,9 +14,9 @@ vinoAuthFace is a convenience layer over your password, which always remains ava
 - **Environment scrubbing:** When real and effective UIDs or GIDs differ, `vinoauthface-auth` drops the caller's environment (keeping only `pam_exec` variables) and restricts non-root callers to authenticating themselves.
 - **System-authoritative PAM config:** During PAM authentication, `/etc/face-auth.toml` is authoritative and `FACE_AUTH_*` env vars are ignored. `~/.config/face-auth.toml` can only tighten thresholds or pick a validated IR device. Root enrolment also ignores user configs and `FACE_AUTH_*` (including `sudo -E`). See [configuration.md](configuration.md).
 - **Identity from `PAM_USER`:** `vinoauthface-auth` exits if `PAM_USER` is unset.
-- **Remote session rejection:** Any non-loopback `PAM_RHOST` is rejected, and `guards.abort_if_ssh` (on by default) aborts if `sshd` is an ancestor process. Reattached `tmux`/`screen` sessions and remote desktops are not covered by the process check; enable `guards.seat_check` to restrict prompts to the active `seat0` user.
+- **Remote session rejection:** Any non-loopback `PAM_RHOST` is rejected, and `guards.abort_if_ssh` (on by default) aborts if `sshd` is an ancestor process. For `sudo`, `su` and polkit it also aborts while the account has any remote login session in logind, since a process can leave its login's process tree (a reattached `tmux`, a user service). A process that outlives its remote session is not caught, nor is a remote desktop that shares the local session. `guards.seat_check` doesn't help here: it compares accounts, and the remote login is the same account.
 - **Constrained tray helper:** `vinoauthface-helper` runs via `pkexec` with fixed verbs and uses `PKEXEC_UID`. A face match can approve polkit prompts just like `sudo`; see [tray.md](tray.md#privileges).
-- **Seat check (`guards.seat_check`, opt-in):** Requires the target user to own the active `seat0` session (or `seat0` to be at a login greeter). Disabled by default because it rejects `root` (breaking `sudo` `targetpw`/`rootpw`).
+- **Seat check (`guards.seat_check`, opt-in):** Requires the target user to own the active `seat0` session (or `seat0` to be at a login greeter). It stops another account's `sudo` from using your face, not a remote login to your own account. Disabled by default because it rejects `root` (breaking `sudo` `targetpw`/`rootpw`).
 
 ## Templates at rest (TPM sealing)
 
@@ -44,7 +44,8 @@ TPM sealing is off by default. Set `seal_embeddings = true` in `/etc/face-auth.t
 
 ## Other limitations
 
-- **Lockout:** Exponential backoff throttles face scans without blocking password fallback. A scan counts as failed as soon as a face is detected and resets on a match.
+- **Lockout:** Exponential backoff throttles face scans without blocking password fallback. A scan counts as failed as soon as a face is detected and resets on a match. If the attempt can't be recorded (a full or read-only `/var`, a resource limit set by the caller), the scan stops and the password is asked.
+- **Confirm with Enter (`guards.require_confirmation_elevation`, opt-in):** Stops a `sudo` you didn't notice from using your face. It doesn't stop malware running as you, which can give `sudo` a terminal of its own and press Enter there.
 - **`sufficient` PAM ordering:** A match exits the auth stack immediately; on some layouts vinoAuthFace sits above `pam_nologin` or `pam_faillock`.
 - **SELinux scope:** Covers `xdm_t` greeters; TTY `login` (`local_login_t`) and confined `sudo_t` are untested.
 - **Integrity:** Model checksums are verified on install and by `vinoauthface doctor` (not re-hashed on every scan). Releases are verified against `SHA256SUMS`.

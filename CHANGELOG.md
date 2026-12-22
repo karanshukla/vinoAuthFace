@@ -3,6 +3,12 @@
 Releases are numbered consecutively (v2, v3, ...). GitHub's release pages list
 the pull requests in each one; this file says what changed for you.
 
+## Unreleased
+
+- **`sudo`, `su` and polkit skip the face scan while your account is logged in remotely.** The SSH check only looked at parent processes, which a reattached `tmux` or a user service doesn't have. The lock screen is unaffected. `guards.abort_if_ssh = false` turns off both checks.
+- **A scan that can't be recorded for the lockout stops and asks for the password.** It used to carry on uncounted.
+- **Confirm sudo with Enter works.** `pam_exec` detaches the helper from the terminal, so the prompt never appeared and a matching face was always refused.
+
 ## [v21] - 2026-12-22
 
 - **The tray no longer uses CPU while idle.** It read every process in `/proc` five times a second to spot a scan, about 4% of a core. It now sleeps until `vinoauthface-auth` is started (#271).

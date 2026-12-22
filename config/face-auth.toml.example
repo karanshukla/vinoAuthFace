@@ -126,7 +126,8 @@ scan_duration_ms = 5000
 
 # Skip the scan, straight to the password, where it can't succeed.
 # abort_if_ssh (default true): any ancestor process is sshd. Nobody is at the
-# camera, and sudo over SSH doesn't set PAM_RHOST.
+# camera, and sudo over SSH doesn't set PAM_RHOST. For sudo, su and polkit, also
+# while the account has any remote login session.
 # abort_if_lid_closed (default false): an ACPI lid is closed and the camera's
 # USB port isn't reported removable. Leave off for an external IR camera
 # behind a hub.
@@ -141,7 +142,8 @@ scan_duration_ms = 5000
 # Confirm with Enter (default false). After a face match for sudo, su or polkit,
 # vinoAuthFace asks for Enter on the terminal before it lets the caller through, so
 # a process that runs `sudo` while you sit in front of the camera cannot get
-# root unnoticed. Waits 20 s, and any other key declines. Not asked for polkit
+# root unnoticed. Malware running as you can still press Enter on a terminal of
+# its own making. Waits 20 s, and any other key declines. Not asked for polkit
 # (pkexec from a GUI), and never on lock screens or login. sudo, su or doas
 # with no terminal (a background `setsid sudo`) can't be confirmed, so the
 # face doesn't count there and the password is asked instead.

@@ -91,7 +91,8 @@ Breaking one of these can let the wrong face, or the wrong user, authenticate.
 - **Lockout** throttles the face factor only and never the password, and caps its sleep at `max_tarpit_ms`. A scan with no
   face in it isn't a failed attempt. The failure is counted when the first face is seen and reset by a match, so a scan
   that is killed still counts. Updates are load-modify-save under an exclusive `flock`; on `LockBusy` the scan declines
-  instead of running uncounted. Only the two authenticate paths check it, not enrolment.
+  instead of running uncounted, and any other failure to record it stops the scan with an error (the caller controls the
+  resource limits the write runs under). Only the two authenticate paths check it, not enrolment.
 - **Model tags**: `mbf` and `r50` embeddings are incompatible, so each store is tagged with its model and detector, and a
   mismatch refuses to authenticate. An unknown tag always passes. Keep it that way, or existing installs break on upgrade.
 - **On-disk formats** are versioned little-endian, written as temp file, fsync, rename, directory fsync, with modes set
