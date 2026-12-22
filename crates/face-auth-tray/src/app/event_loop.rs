@@ -1,13 +1,14 @@
-//! The loop behind the icon: menu messages, the scan poll, the daily update check, idling.
+//! The loop behind the icon: menu messages, the scan check, the daily update check, idling.
 
 use super::actions::perform;
 use super::notifier::Notifier;
 use super::tray::{After, Msg, Tray};
 use super::TRAY;
-use face_auth_core::installed::enrolled;
+use face_auth_core::installed::{enrolled, FACE_AUTH};
 use face_auth_core::{update, FaceAuthConfig};
+use face_auth_tray::exec_watch::{self, Event};
 use face_auth_tray::idle::{self, Idle};
-use face_auth_tray::scanning;
+use face_auth_tray::scanning::{self, Pace};
 use face_auth_tray::status::Status;
 use ksni::blocking::Handle;
 use std::os::unix::process::CommandExt;
@@ -16,18 +17,34 @@ use std::process::Command;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
-/// How often `/proc` is checked for a running scan.
-const SCAN_POLL: Duration = Duration::from_millis(200);
 /// How often enrolment is re-read, to catch a `sudo vinoauthface enroll` run by hand.
 const STATUS_POLL: Duration = Duration::from_secs(30);
 /// First update check, after login's own network and tray startup settle.
 const UPDATE_FIRST_CHECK: Duration = Duration::from_secs(60);
 const UPDATE_CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
+/// Without inotify the thread ends and the loop goes on polling.
+fn watch_for_scans(tx: Sender<Msg>) {
+    std::thread::spawn(move || {
+        let watched = exec_watch::watch(Path::new(FACE_AUTH), |event| {
+            tx.send(match event {
+                Event::Watching(watching) => Msg::Watching(watching),
+                Event::Opened => Msg::ScanStarted,
+            })
+            .is_ok()
+        });
+        if let Err(e) = watched {
+            eprintln!("vinoauthface-tray: cannot watch {FACE_AUTH}, polling instead: {e}");
+        }
+    });
+}
+
 pub fn event_loop(handle: Handle<Tray>, rx: Receiver<Msg>, tx: Sender<Msg>, user: String) {
     let proc_root = Path::new("/proc");
     let mut last_status = Instant::now();
     let mut scanning = false;
+    let mut pace = Pace::default();
+    watch_for_scans(tx.clone());
     let mut next_update_check = Instant::now() + UPDATE_FIRST_CHECK;
     let mut notified_update: Option<String> = None;
     let minutes = handle.update(|t| t.idle_minutes).unwrap_or(30);
@@ -35,13 +52,15 @@ pub fn event_loop(handle: Handle<Tray>, rx: Receiver<Msg>, tx: Sender<Msg>, user
     let mut hidden = false;
     let mut state = handle.update(|t| t.state());
     loop {
-        match rx.recv_timeout(SCAN_POLL) {
+        match rx.recv_timeout(pace.next_check(scanning, Instant::now())) {
             Ok(Msg::Quit) => return,
             Ok(Msg::Restart) => {
                 let err = Command::new(TRAY).exec();
                 eprintln!("vinoauthface-tray: cannot restart {TRAY}: {err}");
                 return;
             }
+            Ok(Msg::Watching(watching)) => pace.watching = watching,
+            Ok(Msg::ScanStarted) => pace.scan_started(Instant::now()),
             Ok(Msg::Touch) => idle.touch(idle::boottime()),
             Ok(Msg::IdleMinutes(minutes)) => {
                 let saved = idle::user_config()
@@ -87,6 +106,7 @@ pub fn event_loop(handle: Handle<Tray>, rx: Receiver<Msg>, tx: Sender<Msg>, user
                 });
             }
             Ok(Msg::Done) => {
+                idle.touch(idle::boottime());
                 let status = Status::read();
                 handle.update(|t| t.status = status);
                 last_status = Instant::now();

@@ -34,6 +34,10 @@ pub enum Msg {
     Update(Option<String>),
     /// A menu entry was clicked: the icon stays in view.
     Touch,
+    /// Whether `vinoauthface-auth` starting is being watched for.
+    Watching(bool),
+    /// `vinoauthface-auth` may have just been started.
+    ScanStarted,
     /// A new idle delay from the Settings menu, in minutes.
     IdleMinutes(u64),
     Quit,
