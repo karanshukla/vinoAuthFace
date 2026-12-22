@@ -19,7 +19,7 @@ use face_auth_core::{capture, config_write, update, FaceAuthConfig};
 use vino_ui::a11y;
 use vino_ui::icons::Icon;
 use vino_ui::theme;
-use vino_ui::widgets::{self, Button, ChipKind, Column, Row, Tone};
+use vino_ui::widgets::{self, Button, ChipKind, Column, Row, Slider, Tone};
 
 use crate::apply;
 use crate::enrol;
@@ -827,8 +827,7 @@ fn sort_cameras(list: &mut [Cam], ir: &[String]) {
     });
 }
 
-/// A slider and its number box, both named by the row. Right to left: the
-/// box, then the bar.
+/// A slider and its number box, both named by the row.
 fn slider(
     ui: &mut egui::Ui,
     named: &dyn Fn(egui::Response) -> egui::Response,
@@ -841,42 +840,17 @@ fn slider(
         Unit::Count => (0, ""),
         Unit::Minutes => (0, " min"),
     };
-    let step = n.unit.step();
-    let number = egui::DragValue::new(value)
-        .range(n.range.clone())
-        .speed(step);
-    let number = match n.zero {
-        Some(label) => number
-            .custom_formatter(move |v, _| {
-                if v.abs() < step / 2.0 {
-                    label.to_string()
-                } else {
-                    format!("{v:.decimals$}{suffix}")
-                }
-            })
-            .custom_parser(move |s| {
-                let s = s.trim();
-                if s.eq_ignore_ascii_case(label) {
-                    return Some(0.0);
-                }
-                let trimmed_suffix = suffix.trim();
-                let s = if trimmed_suffix.is_empty() {
-                    s
-                } else {
-                    s.strip_suffix(trimmed_suffix).unwrap_or(s).trim()
-                };
-                s.parse::<f64>().ok()
-            }),
-        None => number.fixed_decimals(decimals).suffix(suffix),
-    };
-    let number = named(ui.add(number));
-    ui.spacing_mut().slider_width = (ui.available_width() - 8.0).clamp(48.0, 200.0);
-    let bar = egui::Slider::new(value, n.range.clone())
-        .show_value(false)
+    let mut slider = Slider::new(value, n.range.clone())
+        .decimals(decimals)
+        .suffix(suffix)
         .logarithmic(n.log);
-    let bar = if n.log { bar } else { bar.step_by(step) };
-    let bar = named(ui.add(bar));
-    bar | number
+    if !n.log {
+        slider = slider.step(n.unit.step());
+    }
+    if let Some(word) = n.zero {
+        slider = slider.zero(word);
+    }
+    slider.show(ui, named)
 }
 
 pub fn run(page: Option<Page>) -> ExitCode {

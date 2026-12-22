@@ -23,7 +23,7 @@ dirs = { workspace = true }
 toml = "1.1"
 # Only to hand the model check an empty face.
 tract-onnx = { workspace = true }
-vino-ui = { package = "vino-user-interface", version = "0.7.0", features = ["eframe-persistence"] }
+vino-ui = { package = "vino-user-interface", version = "0.8.0", features = ["eframe-persistence"] }
 
 [dev-dependencies]
-vino-ui = { package = "vino-user-interface", version = "0.7.0", features = ["kittest"] }
+vino-ui = { package = "vino-user-interface", version = "0.8.0", features = ["kittest"] }
