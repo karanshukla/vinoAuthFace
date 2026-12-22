@@ -5,4 +5,5 @@ Comment=Enrol your face for face unlock
 Exec=pkexec /usr/local/libexec/vinoauthface-helper enrol
 Icon=vinoauthface
 Terminal=true
+NoDisplay=true
 Categories=Settings;Security;
