@@ -61,7 +61,7 @@ If you are still facing the camera when locking, raise `guards.start_delay_ms` i
 
 ## Face auth never runs over SSH, or with the lid closed
 
-- **SSH:** Scans are skipped when `sshd` is in the process ancestry (`guards.abort_if_ssh = true`).
+- **SSH:** Scans are skipped when `sshd` is in the process ancestry (`guards.abort_if_ssh = true`). `sudo`, `su` and polkit also skip them, even at the desk, while your account is logged in remotely: `loginctl list-sessions`, then `loginctl show-session ID -p Remote`. A `tmux` or `screen` started over SSH keeps its session open until it exits.
 - **Closed lid:** When `guards.abort_if_lid_closed = true` (off by default), built-in cameras are skipped while the lid is shut. Leave it off if an external USB hub hides its removable port flag.
 
 ## The lock screen waits before scanning
@@ -70,7 +70,7 @@ Screen lockers start PAM immediately on lock, so `guards.start_delay_ms` (defaul
 
 ## sudo says the face matched and waits for Enter
 
-`guards.require_confirmation_elevation = true` asks you to press Enter on the terminal after a face match for `sudo` or `su` so background processes cannot silently elevate while you sit at your desk. Non-interactive `sudo` calls without a TTY fall back to your password.
+`guards.require_confirmation_elevation = true` asks you to press Enter on the terminal after a face match for `sudo` or `su` so a background `sudo` can't silently use your face while you sit at your desk. Non-interactive `sudo` calls without a TTY fall back to your password.
 
 ## Face auth stopped being tried after a few failures
 

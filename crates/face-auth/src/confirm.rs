@@ -1,8 +1,9 @@
 //! Intent confirmation: after a face match, wait for Enter on the caller's
-//! terminal so a background process that runs `sudo` cannot borrow a face that
-//! happens to be in front of the camera.
+//! terminal, so a `sudo` run in the background doesn't borrow a face that
+//! happens to be in front of the camera. It shows intent, not identity: a
+//! process that gives `sudo` a pseudo-terminal of its own can press Enter too.
 
-use std::fs::{File, OpenOptions};
+use std::fs::File;
 use std::io::{Read, Write};
 use std::mem::MaybeUninit;
 use std::os::fd::AsRawFd;
@@ -18,9 +19,9 @@ pub enum Outcome {
     NoTerminal,
 }
 
-pub fn ask(user: &str) -> Outcome {
-    // /dev/tty rather than stdin: `echo x | sudo tee` has no tty on stdin.
-    let Ok(tty) = OpenOptions::new().read(true).write(true).open("/dev/tty") else {
+/// Never stdin: `echo x | sudo tee` has no tty there.
+pub fn ask(user: &str, pam_tty: Option<&str>, uid: u32) -> Outcome {
+    let Some(tty) = crate::prompt::caller_tty(pam_tty, uid) else {
         return Outcome::NoTerminal;
     };
     if confirm_on(tty, user, TIMEOUT_DECISECONDS) {
