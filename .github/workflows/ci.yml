@@ -306,7 +306,7 @@ jobs:
           # The app menu opens the settings window; login starts only the tray.
           grep -qx 'Exec=/usr/local/bin/vinoauthface-tray' /etc/xdg/autostart/vinoauthface-tray.desktop
           grep -qx 'Exec=/usr/local/bin/vinoauthface-tray --settings' /usr/local/share/applications/vinoauthface-tray.desktop
-          test -f /usr/local/share/applications/vinoauthface-enrol.desktop
+          grep -qx NoDisplay=true /usr/local/share/applications/vinoauthface-enrol.desktop
           test -f /usr/local/share/icons/hicolor/scalable/apps/vinoauthface.svg
           test -f /usr/local/share/icons/hicolor/symbolic/apps/vinoauthface-symbolic.svg
           # `! cmd` is exempt from set -e, so spell the failure out.

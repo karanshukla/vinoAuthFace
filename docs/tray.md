@@ -26,7 +26,7 @@ Installed by default (skip with `--no-tray` or `FACE_AUTH_TRAY=0`). Starts at lo
 | `/usr/local/libexec/vinoauthface-helper` | Root helper invoked via `pkexec` |
 | `/usr/share/polkit-1/actions/io.github.karanshukla.vinoauthface.policy` | Polkit actions (`/usr/local/share/polkit-1/actions` on read-only `/usr`) |
 | `/etc/xdg/autostart/vinoauthface-tray.desktop` | Autostart entry (tray only) |
-| `/usr/local/share/applications/vinoauthface-{tray,enrol}.desktop` | Desktop launchers |
+| `/usr/local/share/applications/vinoauthface-{tray,enrol}.desktop` | Desktop launchers (`enrol` is hidden from the app menu) |
 | `/usr/local/share/face-auth/{login,setting}-mode.sh` | Login screen and Settings menu helpers |
 
 ## Menu

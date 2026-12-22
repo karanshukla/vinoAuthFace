@@ -6,6 +6,7 @@ the pull requests in each one; this file says what changed for you.
 ## [Unreleased]
 
 - **vinoAuthFace in the app menu opens the settings window**, as in the other vino apps, and starts the tray if it isn't running. The separate *vinoAuthFace Settings* entry is gone from the menu.
+- **Enrol face is gone from the app menu.** Enrol from the settings window's Face page or the tray menu.
 
 ## [v19] - 2026-12-05
 
