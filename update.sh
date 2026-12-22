@@ -187,5 +187,5 @@ else
 fi
 echo "Changed models, config, PAM or the SELinux policy still need sudo ./deploy.sh."
 if [ "$TRAY" = 1 ] && [ "$SETTINGS" = 0 ]; then
-    echo "The optional settings window isn't installed: sudo ./deploy.sh --with-settings adds it."
+    echo "The settings window isn't installed: sudo ./deploy.sh --with-settings adds it."
 fi

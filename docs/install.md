@@ -22,8 +22,9 @@ sudo ./deploy.sh
 | Option | Effect |
 |---|---|
 | `vN` | Install release `vN` instead of the latest release |
-| `--with-settings` | Also install the optional [settings window](settings.md) |
-| `--no-tray` | Skip installing the [tray icon](tray.md) |
+| `--no-settings` | Skip or remove the [settings window](settings.md) |
+| `--with-settings` | Add the settings window to an install that left it out |
+| `--no-tray` | Skip the [tray icon](tray.md) and the settings window, which needs it |
 | `--login=off\|both\|face` | Configure KDE [login screen](pam.md#login-screen) mode |
 
 Re-running the installer keeps your existing config, face templates, and PAM settings.
@@ -180,7 +181,7 @@ sudo vinoauthface-upgrade vN       # switch to release vN
 sudo vinoauthface-upgrade --force  # reinstall current release
 ```
 
-`vinoauthface-upgrade` preserves config, templates, PAM hooks, `--no-tray`, and `--with-settings`. From a source checkout, run `git pull && sudo ./deploy.sh`.
+`vinoauthface-upgrade` preserves config, templates, PAM hooks, `--no-tray`, and whether the settings window is installed. From a source checkout, run `git pull && sudo ./deploy.sh`.
 
 ### Updating after a code change
 

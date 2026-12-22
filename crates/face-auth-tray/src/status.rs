@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// The optional settings window (`deploy.sh --with-settings`). When it is
+/// The settings window (left out by `deploy.sh --no-settings`). When it is
 /// installed, Settings opens it instead of the tray's own submenu.
 pub use face_auth_core::paths::SETTINGS_WINDOW;
 

@@ -101,9 +101,10 @@ cargo_build() {
 # (login-mode.sh). Without it a re-deploy or upgrade keeps what's installed,
 # and a fresh install gets off.
 #
-# --with-settings (or FACE_AUTH_SETTINGS=1) also installs the optional settings
-# window (docs/settings.md), which needs the tray's helper. A re-deploy keeps it
-# where it's installed; --no-settings removes it.
+# The settings window (docs/settings.md) installs by default beside the tray,
+# whose helper it needs. --no-settings (or FACE_AUTH_SETTINGS=0) skips or
+# removes it, and a re-deploy or upgrade of an install without it leaves it out;
+# --with-settings adds it back.
 #
 # --prebuilt (or FACE_AUTH_PREBUILT=1) installs the release binaries even with
 # a Rust toolchain or OpenVINO present: no build at all. install.sh runs every
@@ -130,8 +131,8 @@ for arg in "$@"; do
     esac
 done
 if [ -z "$WITH_SETTINGS" ]; then
-    WITH_SETTINGS=0
-    [ -f /usr/local/bin/vinoauthface-settings ] && WITH_SETTINGS=1
+    WITH_SETTINGS=1
+    [ -f /usr/local/bin/vinoauthface-tray ] && [ ! -f /usr/local/bin/vinoauthface-settings ] && WITH_SETTINGS=0
 fi
 case "$LOGIN_MODE" in
     ""|off|both|face) ;;
@@ -794,7 +795,7 @@ if [ "$WITH_TRAY" = 1 ]; then
     fi
 fi
 
-# The optional settings window (docs/settings.md, --with-settings), beside the
+# The settings window (docs/settings.md; skipped by --no-settings), beside the
 # tray: its Apply runs the tray's helper. Built for the host (glibc), never musl:
 # winit and glow load the desktop's libraries at run time. The release ships
 # it as its one glibc binary, downloaded above.
@@ -956,7 +957,7 @@ if [ -n "$TRAY_SRC" ]; then
         if [ -n "${DL_DIR:-}" ]; then
             warn Settings "No settings window: this release doesn't ship one."
         else
-            warn Settings "No settings window: it builds from source here, and there is no Rust toolchain."
+            warn Settings "No settings window: it builds from source here, and the build failed or there is no Rust toolchain."
         fi
     else
         rm -f "$BIN_DIR/vinoauthface-settings" /usr/local/share/applications/vinoauthface-settings.desktop
@@ -1365,7 +1366,7 @@ fi
 if [ -x "$BIN_DIR/vinoauthface-settings" ]; then
     printf '  %-10s %s\n' "Settings" "vinoauthface-settings, or \"vinoAuthFace settings\" in the app launcher"
 elif [ -x "$BIN_DIR/vinoauthface-tray" ]; then
-    printf '  %-10s %s\n' "Settings" "optional window for every setting: install again with --with-settings"
+    printf '  %-10s %s\n' "Settings" "no settings window: install again with --with-settings to add it"
 fi
 printf '  %-10s %s\n' "Upgrade" "sudo vinoauthface-upgrade (when doctor or the tray says there's a new release)"
 printf '  %-10s %s\n' "Setup" "sudo vinoauthface-setup (if an update resets /etc/pam.d)"
