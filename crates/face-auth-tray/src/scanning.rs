@@ -6,6 +6,42 @@
 //! the user controls.
 
 use std::path::Path;
+use std::time::{Duration, Instant};
+
+/// How often `/proc` is checked while a scan runs or may be starting.
+const WHILE_SCANNING: Duration = Duration::from_millis(200);
+/// How often it is checked when `vinoauthface-auth` can't be watched.
+const UNWATCHED: Duration = Duration::from_secs(2);
+/// How often the tray wakes with nothing to do, for its slower checks.
+const WATCHED: Duration = Duration::from_secs(30);
+/// The file is opened shortly before the kernel sets the new `comm`.
+const STARTING: Duration = Duration::from_millis(500);
+
+/// How long the tray can sleep before it next checks `/proc`.
+#[derive(Debug, Default)]
+pub struct Pace {
+    /// Starts are reported, so nothing needs polling for.
+    pub watching: bool,
+    started: Option<Instant>,
+}
+
+impl Pace {
+    /// `vinoauthface-auth` may have just been started.
+    pub fn scan_started(&mut self, now: Instant) {
+        self.started = Some(now);
+    }
+
+    pub fn next_check(&self, scanning: bool, now: Instant) -> Duration {
+        let starting = self.started.is_some_and(|at| now.saturating_duration_since(at) < STARTING);
+        if scanning || starting {
+            WHILE_SCANNING
+        } else if self.watching {
+            WATCHED
+        } else {
+            UNWATCHED
+        }
+    }
+}
 
 /// The kernel truncates `comm` to 15 bytes, so `vinoauthface-auth` reads back
 /// as this.
@@ -44,6 +80,28 @@ mod tests {
             }
         }
         root
+    }
+
+    #[test]
+    fn a_watched_idle_tray_sleeps_and_an_unwatched_one_polls() {
+        let now = Instant::now();
+        assert_eq!(Pace { watching: true, started: None }.next_check(false, now), WATCHED);
+        assert_eq!(Pace::default().next_check(false, now), UNWATCHED);
+    }
+
+    #[test]
+    fn a_running_scan_is_checked_often_until_it_ends() {
+        let pace = Pace { watching: true, started: None };
+        assert_eq!(pace.next_check(true, Instant::now()), WHILE_SCANNING);
+    }
+
+    #[test]
+    fn a_start_is_checked_often_only_until_it_should_have_appeared() {
+        let start = Instant::now();
+        let mut pace = Pace { watching: true, started: None };
+        pace.scan_started(start);
+        assert_eq!(pace.next_check(false, start), WHILE_SCANNING);
+        assert_eq!(pace.next_check(false, start + STARTING), WATCHED);
     }
 
     #[test]

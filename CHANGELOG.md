@@ -5,6 +5,7 @@ the pull requests in each one; this file says what changed for you.
 
 ## [Unreleased]
 
+- **The tray no longer uses CPU while idle.** It read every process in `/proc` five times a second to spot a scan, about 4% of a core. It now sleeps until `vinoauthface-auth` is started (#271).
 - **vinoAuthFace in the app menu opens the settings window**, as in the other vino apps, and starts the tray if it isn't running. The separate *vinoAuthFace Settings* entry is gone from the menu.
 - **Enrol face is gone from the app menu.** Enrol from the settings window's Face page or the tray menu.
 - **The settings sliders are easier to drag** (vino-ui 0.8.1). The handle moves from where you grab it instead of jumping to the pointer, and the bar no longer shifts when the Default button appears.

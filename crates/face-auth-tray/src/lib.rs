@@ -2,6 +2,7 @@
 //! argument checks, shared by the `vinoauthface-tray` and `vinoauthface-helper`
 //! binaries.
 
+pub mod exec_watch;
 pub mod helper;
 pub mod icon;
 pub mod idle;

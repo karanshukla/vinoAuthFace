@@ -4,8 +4,8 @@
 //! A per-user session app, never in the authentication path. It runs
 //! unprivileged and elevates each action that touches the template store
 //! through pkexec and `vinoauthface-helper`. It learns about scans only by
-//! looking for the process in `/proc` (see `scanning.rs`): `vinoauthface-auth` does not
-//! know the tray exists.
+//! watching for `vinoauthface-auth` being run (`exec_watch.rs`) and then looking for
+//! the process in `/proc` (`scanning.rs`): it does not know the tray exists.
 
 mod app {
     pub mod actions;

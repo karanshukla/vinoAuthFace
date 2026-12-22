@@ -50,7 +50,7 @@ After `tray_idle_minutes` of inactivity (default `30`, `0` disables), the icon s
 
 ## Privileges
 
-- **Process monitoring over `/proc`:** `vinoauthface-auth` never writes status files into your user session.
+- **Process monitoring over `/proc`:** `vinoauthface-auth` never writes status files into your user session. The tray watches the binary with inotify and reads `/proc` only once it has been run, or every 2 seconds if it can't be watched.
 - **Fixed helper verbs:** `vinoauthface-helper` accepts only fixed `exec.argv1` verbs (`enrol`, `retrain`, `upgrade`, `login-*`, `set-*`, `write-config`, `delete-unused-models`, `clear-cache`) and reads the target user from `PKEXEC_UID`. All actions require `auth_admin`.
 - **Polkit approval:** Because `deploy.sh` patches `polkit-1`, a face match can approve tray polkit prompts unless you remove vinoAuthFace from `/etc/pam.d/polkit-1`.
 - **Lockout applies to Test scan:** Failed test scans increment the lockout counter like normal attempts.
