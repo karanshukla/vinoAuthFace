@@ -30,7 +30,7 @@ sudo -k && sudo true
 sudo vinoauthface-pin-camera /dev/videoN
 ```
 
-Pass installer flags after `bash -s --`, for example `--with-settings` to include the settings GUI or `--no-tray` to skip the tray icon. If [ovfetch](https://github.com/karanshukla/ovfetch) or OpenVINO is installed, the installer picks the OpenVINO NPU build automatically. To build from source, clone the repo and run `sudo ./deploy.sh`. See [docs/install.md](docs/install.md) for all options.
+Pass installer flags after `bash -s --`, for example `--no-settings` to skip the settings GUI or `--no-tray` to skip both it and the tray icon. If [ovfetch](https://github.com/karanshukla/ovfetch) or OpenVINO is installed, the installer picks the OpenVINO NPU build automatically. To build from source, clone the repo and run `sudo ./deploy.sh`. See [docs/install.md](docs/install.md) for all options.
 
 If your face does not match, the camera is unavailable, or lockout is active, PAM falls through to your password.
 

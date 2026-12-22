@@ -5,7 +5,7 @@ nav_order: 8
 
 # Settings window
 
-`vinoauthface-settings` is an optional GUI for editing `/etc/face-auth.toml` and `~/.config/face-auth.toml`. It runs as your user and does not participate in authentication.
+`vinoauthface-settings` is a GUI for editing `/etc/face-auth.toml` and `~/.config/face-auth.toml`. It runs as your user and does not participate in authentication.
 
 ```bash
 vinoauthface-settings    # or --page face|matching|liveness|camera|models|security|you|about
@@ -13,12 +13,9 @@ vinoauthface-settings    # or --page face|matching|liveness|camera|models|securi
 
 ## Install
 
-```bash
-curl -fsSL https://github.com/karanshukla/vinoAuthFace/releases/latest/download/install.sh | sudo bash -s -- --with-settings
-sudo ./deploy.sh --with-settings   # or from a checkout
-```
+Installed by default with the tray, by both `install.sh` and `deploy.sh`. Pass `--no-settings` (or set `FACE_AUTH_SETTINGS=0` for `deploy.sh`) to leave it out.
 
-Requires the tray's root helper and links against glibc for Wayland/OpenGL. Installs `/usr/local/bin/vinoauthface-settings` and `/usr/local/share/applications/vinoauthface-settings.desktop`. Re-deploys and upgrades preserve it; pass `--no-settings` or run `uninstall.sh` to remove it.
+Requires the tray's root helper and links against glibc for Wayland/OpenGL. Installs `/usr/local/bin/vinoauthface-settings` and `/usr/local/share/applications/vinoauthface-settings.desktop`. Re-deploys and upgrades keep it if it's there and leave it out if the tray is installed without it; pass `--with-settings` to add it.
 
 ## Pages
 

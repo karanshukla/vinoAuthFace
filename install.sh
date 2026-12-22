@@ -3,11 +3,12 @@
 #
 #   curl -fsSL https://github.com/karanshukla/vinoAuthFace/releases/latest/download/install.sh | sudo bash
 #
-# Options go after `bash -s --`, e.g. `| sudo bash -s -- --with-settings`:
+# Options go after `bash -s --`, e.g. `| sudo bash -s -- --no-settings`:
 #
 #   vN                     that release instead of the newest
-#   --with-settings        also the settings window (docs/settings.md)
-#   --no-tray              no tray icon
+#   --no-settings          no settings window (docs/settings.md)
+#   --with-settings        add it to an install that left it out
+#   --no-tray              no tray icon, nor the settings window, which needs it
 #   --login=off|both|face  face unlock at the KDE login screen
 #
 # It downloads the release's source bundle and SHA256SUMS, checks the one
