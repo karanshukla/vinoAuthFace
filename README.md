@@ -53,7 +53,7 @@ You get a settings window and a tray icon too. Skip them with `--no-settings` or
 
 [Installing](docs/install.md) · [Configuration](docs/configuration.md) · [Where it works](docs/pam.md) · [Hardware](docs/hardware.md) · [Troubleshooting](docs/troubleshooting.md) · [Tray icon](docs/tray.md) · [Settings window](docs/settings.md) · [Security model](docs/security.md) · [Architecture](docs/architecture.md) · [Packages](docs/packaging.md) · [Releasing](docs/releasing.md) · [Comment style](docs/comment-style.md)
 
-[Report a vulnerability](SECURITY.md) · [Changelog](CHANGELOG.md)
+[Contributing](CONTRIBUTING.md) · [Report a vulnerability](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## License
 
