@@ -175,6 +175,9 @@ fn run(args: Capture, improve: bool) -> anyhow::Result<()> {
             println!("\nAdded {added} embeddings for '{}' ({total} total)", info.name);
         } else {
             println!("\nSaved {total} embeddings for '{}'", info.name);
+            if !pinned {
+                println!("\nRecommended: pin this camera to its USB port:\n  sudo vinoauthface-pin-camera {device}");
+            }
         }
         return Ok(());
     }

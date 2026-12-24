@@ -79,7 +79,7 @@ static ACCEPT_TO: OnceLock<PathBuf> = OnceLock::new();
 static SENT: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 fn accept(payload: &str) -> Result<String, String> {
-    SENT.lock().unwrap().push(payload.to_string());
+    SENT.lock().unwrap_or_else(|e| e.into_inner()).push(payload.to_string());
     let (_, new) = config_write::unframe(payload).map_err(|e| e.to_string())?;
     std::fs::write(ACCEPT_TO.get().unwrap(), new).map_err(|e| e.to_string())?;
     Ok("Saved".into())
@@ -119,7 +119,7 @@ fn settle(h: &mut Harness<'_, SettingsWindow>) {
 fn until_applied(h: &mut Harness<'_, SettingsWindow>) {
     for _ in 0..200 {
         settle(h);
-        let state = h.state().apply.lock().unwrap();
+        let state = h.state().apply.lock().unwrap_or_else(|e| e.into_inner());
         if !state.running && state.result.is_none() {
             drop(state);
             settle(h);
@@ -267,7 +267,7 @@ fn a_change_for_everyone_waits_for_apply() {
 
     h.get_by_role_and_label(Role::Button, "Apply…").click();
     until_applied(&mut h);
-    let sent = SENT.lock().unwrap().clone();
+    let sent = SENT.lock().unwrap_or_else(|e| e.into_inner()).clone();
     assert_eq!(sent.len(), 1);
     let (base, new) = config_write::unframe(&sent[0]).unwrap();
     assert_eq!(base, config_write::fingerprint(EXAMPLE));
@@ -552,7 +552,7 @@ fn auto_detect_names_its_pick_and_a_virtual_camera_is_flagged() {
 static CLEANED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 fn fake_clean_up(verb: &str) -> Result<String, String> {
-    CLEANED.lock().unwrap().push(verb.to_string());
+    CLEANED.lock().unwrap_or_else(|e| e.into_inner()).push(verb.to_string());
     Ok(format!("Did {verb}."))
 }
 
@@ -579,7 +579,7 @@ fn unused_models_are_listed_and_deleting_them_confirms_in_place() {
     assert!(
         !CLEANED
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .iter()
             .any(|v| v == "delete-unused-models"),
         "nothing ran on Cancel"
@@ -591,7 +591,7 @@ fn unused_models_are_listed_and_deleting_them_confirms_in_place() {
     until_shown(&mut h, "Did delete-unused-models.");
     assert!(CLEANED
         .lock()
-        .unwrap()
+        .unwrap_or_else(|e| e.into_inner())
         .iter()
         .any(|v| v == "delete-unused-models"));
 }
@@ -603,7 +603,7 @@ fn the_compiled_cache_clears_without_a_confirmation() {
     h.get_by_role_and_label(Role::Button, "Clear the compiled cache")
         .click();
     until_shown(&mut h, "Did clear-cache.");
-    assert!(CLEANED.lock().unwrap().iter().any(|v| v == "clear-cache"));
+    assert!(CLEANED.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|v| v == "clear-cache"));
 }
 
 #[test]

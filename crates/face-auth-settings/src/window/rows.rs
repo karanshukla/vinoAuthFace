@@ -157,7 +157,7 @@ impl SettingsWindow {
         let result = check.and_then(|kind| {
             self.checks
                 .lock()
-                .unwrap()
+                .unwrap_or_else(|e| e.into_inner())
                 .get(&(kind, effective.clone()))
                 .cloned()
         });
@@ -189,12 +189,25 @@ impl SettingsWindow {
                     run_check = a11y::for_what(button, title).clicked();
                 }
                 let width = ui.available_width().min(320.0);
-                let field =
-                    named(ui.add(widgets::field(&mut draft, default, width).interactive(editable)));
-                commit = field.lost_focus();
-                editing = field.has_focus();
-                if !draft.is_empty() {
-                    field.on_hover_text(draft.clone());
+                let field = if editable {
+                    named(ui.add(widgets::field(&mut draft, default, width)))
+                } else {
+                    let mut shown = effective.as_str();
+                    named(ui.add(
+                        egui::TextEdit::singleline(&mut shown)
+                            .desired_width(width)
+                            .min_size(egui::vec2(0.0, widgets::CONTROL_HEIGHT))
+                            .margin(egui::Margin::symmetric(10, 5))
+                            .align(egui::Align2::LEFT_CENTER),
+                    ))
+                };
+                if editable {
+                    commit = field.lost_focus();
+                    editing = field.has_focus();
+                }
+                let hover = if editable { &draft } else { &effective };
+                if !hover.is_empty() {
+                    field.on_hover_text(hover.clone());
                 }
             });
         if run_check {

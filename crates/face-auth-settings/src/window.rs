@@ -1,4 +1,4 @@
-//! The window: six pages of rows over the two config files.
+//! The window: eight pages of rows over the two config files.
 //!
 //! Changes to `/etc/face-auth.toml` are for everyone on the computer and
 //! need an administrator, so they wait for one Apply (one password prompt)
@@ -352,7 +352,7 @@ impl SettingsWindow {
     }
 
     fn take_apply_result(&mut self) {
-        let result = self.apply.lock().unwrap().result.take();
+        let result = self.apply.lock().unwrap_or_else(|e| e.into_inner()).result.take();
         match result {
             Some(Ok(_)) => {
                 let tag_changed = {
@@ -391,7 +391,7 @@ impl SettingsWindow {
     }
 
     fn status_chip(&self, ui: &mut egui::Ui) {
-        let running = self.apply.lock().unwrap().running;
+        let running = self.apply.lock().unwrap_or_else(|e| e.into_inner()).running;
         let changes = self.system.changes().len();
         let shown = if running {
             widgets::chip(ui, ChipKind::Neutral, "Applying…")
@@ -412,7 +412,7 @@ impl SettingsWindow {
     }
 
     fn apply_bar(&mut self, ui: &mut egui::Ui) {
-        let running = self.apply.lock().unwrap().running;
+        let running = self.apply.lock().unwrap_or_else(|e| e.into_inner()).running;
         let changes = self.system.changes().len();
         let valid = FaceAuthConfig::parse_system(&self.system.text);
         let (text, can) = if running {
@@ -480,7 +480,7 @@ impl SettingsWindow {
             self.top_bar(root, p, header, inset);
         }
 
-        let waiting = !self.system.changes().is_empty() || self.apply.lock().unwrap().running;
+        let waiting = !self.system.changes().is_empty() || self.apply.lock().unwrap_or_else(|e| e.into_inner()).running;
         if waiting {
             let bar = egui::Panel::bottom("apply")
                 .show_separator_line(false)
@@ -590,7 +590,7 @@ impl SettingsWindow {
             theme::follow_desktop(ctx);
             self.kde_header = theme::kde_header();
             self.follow_text_scale(ctx);
-            if self.system.changes().is_empty() && !self.apply.lock().unwrap().running {
+            if self.system.changes().is_empty() && !self.apply.lock().unwrap_or_else(|e| e.into_inner()).running {
                 self.system.reload();
             }
             if !self.user_dirty {
@@ -603,7 +603,7 @@ impl SettingsWindow {
 
     fn take_background_results(&mut self) {
         self.take_apply_result();
-        let cleaned = self.clean_up.lock().unwrap().result.take();
+        let cleaned = self.clean_up.lock().unwrap_or_else(|e| e.into_inner()).result.take();
         if let Some(result) = cleaned {
             self.notice = Some(match result {
                 Ok(said) => (Tone::Info, said),
@@ -611,7 +611,7 @@ impl SettingsWindow {
             });
             self.disk = None;
         }
-        let enrolled = self.enrol.lock().unwrap().done.take();
+        let enrolled = self.enrol.lock().unwrap_or_else(|e| e.into_inner()).done.take();
         if let Some(result) = enrolled {
             self.notice = Some(match result {
                 Ok(saved) => (Tone::Info, saved),
