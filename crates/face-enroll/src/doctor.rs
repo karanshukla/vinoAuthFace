@@ -316,7 +316,7 @@ fn camera_check(config: &FaceAuthConfig) -> Check {
 }
 
 fn pin_and_seal(config: &FaceAuthConfig, mut out: Vec<Check>) -> Vec<Check> {
-    if config.pinned_camera_path.is_some() {
+    if config.has_camera_pin() {
         match config.verify_pinned_camera() {
             Ok(()) => out.push(check(Status::Ok, "camera pin", "matches current sysfs")),
             Err(e) => out.push(check(Status::Fail, "camera pin", format!("{e:#}"))),

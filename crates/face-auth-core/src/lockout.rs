@@ -194,6 +194,9 @@ fn now_unix_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
+/// A failure stamped further ahead than the cooldown itself doesn't hold the
+/// user out (pinned by `tests::a_failure_far_in_the_future_does_not_lock_out`,
+/// `tests::a_failure_slightly_in_the_future_still_locks_out`).
 fn remaining_cooldown(state: &LockoutState, policy: &LockoutPolicy) -> Option<Duration> {
     if state.failures < policy.threshold {
         return None;
@@ -201,7 +204,13 @@ fn remaining_cooldown(state: &LockoutState, policy: &LockoutPolicy) -> Option<Du
     let extra = (state.failures - policy.threshold).min(MAX_DOUBLINGS);
     let delay_ms = policy.base_delay_ms.saturating_mul(1u64 << extra).min(policy.max_delay_ms);
 
-    let elapsed_ms = now_unix_ms().saturating_sub(state.last_failure_unix_ms);
+    let now = now_unix_ms();
+    // The clock was set back since (a firmware clock in local time, before NTP):
+    // waiting for it to catch up could take hours.
+    if state.last_failure_unix_ms > now.saturating_add(delay_ms) {
+        return None;
+    }
+    let elapsed_ms = now.saturating_sub(state.last_failure_unix_ms);
     (elapsed_ms < delay_ms).then(|| Duration::from_millis(delay_ms - elapsed_ms))
 }
 
@@ -268,6 +277,20 @@ mod tests {
             last_failure_unix_ms: now_unix_ms().saturating_sub(policy.base_delay_ms + 1_000),
         };
         assert!(remaining_cooldown(&state, &policy).is_none());
+    }
+
+    #[test]
+    fn a_failure_far_in_the_future_does_not_lock_out() {
+        let policy = LockoutPolicy::default();
+        let state = LockoutState { failures: 5, last_failure_unix_ms: now_unix_ms() + 5 * 3_600_000 };
+        assert!(remaining_cooldown(&state, &policy).is_none());
+    }
+
+    #[test]
+    fn a_failure_slightly_in_the_future_still_locks_out() {
+        let policy = LockoutPolicy::default();
+        let state = LockoutState { failures: 5, last_failure_unix_ms: now_unix_ms() + policy.base_delay_ms / 2 };
+        assert!(remaining_cooldown(&state, &policy).is_some());
     }
 
     #[test]
