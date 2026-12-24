@@ -79,8 +79,9 @@ Breaking one of these can let the wrong face, or the wrong user, authenticate.
 - OpenVINO is loaded from fixed directories (`OPENVINO_SEARCH`), never from the environment. Entries in the copied
   `ovfetch-preload.txt` are re-rooted by file name (`npu_preload_entries`), so the list can't load anything outside its
   directory.
-- Every entry point calls `config.verify_pinned_camera()` first. Read "Frame injection" in `docs/security.md` before
-  touching it, `device_bus_path` or `device_capture_index`.
+- Every entry point checks the camera pin first (`verify_pinned_camera`, or `verify_pinned_device` on a device already
+  resolved) and opens the camera with `open_checked_camera`, which checks it again on the open descriptor. Read "Frame
+  injection" in `docs/security.md` before touching any of these, `device_bus_path` or `device_capture_index`.
 
 ## Behaviour to keep
 

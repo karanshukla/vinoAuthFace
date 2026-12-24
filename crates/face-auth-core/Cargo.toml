@@ -24,6 +24,10 @@ libc = "0.2"
 openvino = { workspace = true, optional = true }
 openvino-sys = { workspace = true, optional = true }
 
+[dev-dependencies]
+# examples/frame-stats.rs writes PNGs.
+image = { workspace = true, features = ["png"] }
+
 [features]
 # runtime-linking: OpenVINO is loaded when the backend starts, not linked, so
 # one build runs against whichever release ovfetch installed (its sonames carry

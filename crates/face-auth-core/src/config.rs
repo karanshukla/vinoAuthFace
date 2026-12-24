@@ -594,15 +594,36 @@ impl FaceAuthConfig {
     /// that rule. VID/PID is deliberately not compared: any device can claim
     /// it. A no-op until a camera is pinned.
     pub fn verify_pinned_camera(&self) -> Result<()> {
+        if !self.has_camera_pin() {
+            return Ok(());
+        }
+        self.verify_pinned_device(&self.device()?)
+    }
+
+    /// Whether either half of the pin is set. Half a pin still counts, so a
+    /// lost line in the file fails closed rather than unpinning.
+    pub fn has_camera_pin(&self) -> bool {
+        self.pinned_camera_path.is_some() || self.pinned_camera_index.is_some()
+    }
+
+    /// [`FaceAuthConfig::verify_pinned_camera`] for a `device()` already
+    /// resolved: auto-detection opens every candidate camera (pinned by
+    /// `tests::half_a_camera_pin_is_refused`).
+    pub fn verify_pinned_device(&self, device: &str) -> Result<()> {
+        if !self.has_camera_pin() {
+            return Ok(());
+        }
         let (Some(pinned_path), Some(pinned_index)) =
             (self.pinned_camera_path.as_deref(), self.pinned_camera_index)
         else {
-            return Ok(());
+            bail!(
+                "the camera pin needs both pinned_camera_path and pinned_camera_index; re-run \
+                 vinoauthface-pin-camera, or remove both to unpin"
+            );
         };
 
-        let device = self.device()?;
-        let path = crate::capture::device_bus_path(&device)?;
-        let index = crate::capture::device_capture_index(&device)?;
+        let path = crate::capture::device_bus_path(device)?;
+        let index = crate::capture::device_capture_index(device)?;
         if path != pinned_path || index != pinned_index {
             bail!(
                 "camera identity mismatch: pinned to {pinned_path} (index {pinned_index}), but \
@@ -1151,6 +1172,19 @@ mod tests {
     #[test]
     fn unpinned_camera_is_not_checked() {
         assert!(FaceAuthConfig::default().verify_pinned_camera().is_ok());
+    }
+
+    #[test]
+    fn half_a_camera_pin_is_refused() {
+        let path_only = FaceAuthConfig {
+            pinned_camera_path: Some("/sys/devices/pci0000:00/usb3/3-7/3-7:1.2".to_string()),
+            ..FaceAuthConfig::default()
+        };
+        let index_only = FaceAuthConfig { pinned_camera_index: Some(0), ..FaceAuthConfig::default() };
+        for cfg in [path_only, index_only] {
+            let err = cfg.verify_pinned_device("/dev/video0").unwrap_err();
+            assert!(err.to_string().contains("needs both"), "{err}");
+        }
     }
 
     #[test]

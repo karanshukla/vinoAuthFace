@@ -43,7 +43,7 @@ pub fn classify_pam_service(service: Option<&str>) -> Surface {
             Surface::Elevation
         }
         Some(
-            "login" | "sddm" | "lightdm" | "greetd" | "gdm-password" | "gdm-launch-environment",
+            "login" | "sddm" | "plasmalogin" | "lightdm" | "greetd" | "gdm-password" | "gdm-launch-environment",
         ) => Surface::Login,
         _ => Surface::ScreenLock,
     }
@@ -86,13 +86,19 @@ pub fn locker_pid(proc_root: &Path, pid: u32) -> u32 {
         .unwrap_or(pid)
 }
 
+/// Servers that give a remote user a shell here, by `comm`. mosh and Tailscale
+/// SSH don't run the shell under `sshd`.
+const REMOTE_SHELL_SERVERS: &[&str] = &["sshd", "sshd-session", "dropbear", "mosh-server", "tailscaled"];
+
 /// Is any ancestor of `pid` an SSH server process?
 ///
 /// Checked by ancestry, not `SSH_CONNECTION`: `pam_exec` builds our
 /// environment from the PAM handle, and sudo scrubs it anyway. `comm` and
 /// `stat` are world-readable, so this also works from the lock screen, where
 /// face-auth runs as the user. A process that can't be read (it exited
-/// mid-walk) counts as SSH: the scan is skipped, and the password still works.
+/// mid-walk) counts as SSH: the scan is skipped, and the password still works
+/// (pinned by `tests::every_remote_shell_server_is_found`,
+/// `tests::local_session_is_not_ssh`).
 pub fn under_ssh(proc_root: &Path, pid: u32) -> bool {
     let mut pid = pid;
     for _ in 0..MAX_ANCESTRY_DEPTH {
@@ -103,7 +109,7 @@ pub fn under_ssh(proc_root: &Path, pid: u32) -> bool {
         let Ok(comm) = std::fs::read_to_string(dir.join("comm")) else {
             return true;
         };
-        if matches!(comm.trim_end(), "sshd" | "sshd-session") {
+        if REMOTE_SHELL_SERVERS.contains(&comm.trim_end()) {
             return true;
         }
         let Some(ppid) = std::fs::read_to_string(dir.join("stat"))
@@ -217,6 +223,7 @@ mod tests {
         assert_eq!(classify_pam_service(Some("sudo")), Surface::Elevation);
         assert_eq!(classify_pam_service(Some("polkit-1")), Surface::Elevation);
         assert_eq!(classify_pam_service(Some("gdm-password")), Surface::Login);
+        assert_eq!(classify_pam_service(Some("plasmalogin")), Surface::Login);
         assert_eq!(classify_pam_service(Some("swaylock")), Surface::ScreenLock);
         assert_eq!(classify_pam_service(Some("kde-fingerprint")), Surface::ScreenLock);
         assert_eq!(classify_pam_service(Some("kde-smartcard")), Surface::ScreenLock);
@@ -264,6 +271,18 @@ mod tests {
         fake_process(&root, 902, "sudo", 901);
         fake_process(&root, 903, "face-auth", 902);
         assert!(under_ssh(&root, 903));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn every_remote_shell_server_is_found() {
+        let root = temp_dir("servers");
+        for (i, server) in ["sshd", "sshd-session", "dropbear", "mosh-server", "tailscaled"].into_iter().enumerate() {
+            let pid = 500 + i as u32 * 10;
+            fake_process(&root, pid, server, 1);
+            fake_process(&root, pid + 1, "bash", pid);
+            assert!(under_ssh(&root, pid + 1), "{server}");
+        }
         std::fs::remove_dir_all(&root).unwrap();
     }
 

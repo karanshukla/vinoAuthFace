@@ -8,6 +8,13 @@ the pull requests in each one; this file says what changed for you.
 - **`sudo`, `su` and polkit skip the face scan while your account is logged in remotely.** The SSH check only looked at parent processes, which a reattached `tmux` or a user service doesn't have. The lock screen is unaffected. `guards.abort_if_ssh = false` turns off both checks.
 - **A scan that can't be recorded for the lockout stops and asks for the password.** It used to carry on uncounted.
 - **Confirm sudo with Enter works.** `pam_exec` detaches the helper from the terminal, so the prompt never appeared and a matching face was always refused.
+- **The camera is checked again once it is open.** The USB binding and the port pin were only checked beforehand, so a camera swapped in between went unnoticed.
+- **Half a camera pin is refused.** With only one of `pinned_camera_path` and `pinned_camera_index` in the config, the pin was silently ignored. Re-run `vinoauthface-pin-camera`, or remove both lines.
+- **The SSH check also covers mosh, Tailscale SSH and Dropbear.**
+- **A clock that was wrong at boot no longer blocks face unlock for hours.** A lockout recorded before the clock was set back lasted until the time caught up.
+- **Cameras that pad their frames work.** The SCRFD detector refused every frame from a driver that reports more bytes than the image.
+- **Scans start sooner when no `device` is set.** The camera was auto-detected, opening each candidate, at least twice per scan. The Plasma Login password screen no longer waits out the lock screen's start delay.
+- **34 fewer dependencies.** The PAM binary no longer builds image codecs it never used.
 
 ## [v21] - 2026-12-22
 

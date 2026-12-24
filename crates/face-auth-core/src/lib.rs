@@ -184,19 +184,21 @@ fn scan_prelude(
     gate: impl FnOnce(&FaceAuthConfig),
 ) -> Result<Option<(EmbeddingStore, Camera)>> {
     gate(config);
-    config.verify_pinned_camera()?;
-    check_camera_binding(config, user)?;
+    // Resolved once: auto-detection opens every candidate camera.
+    let device = config.device()?;
+    config.verify_pinned_device(&device)?;
+    let enrolled_on = bound_cameras(config, user)?;
+    cameras::check(&enrolled_on, cameras::camera_id(&device).as_deref(), &device)?;
     let embeddings_dir = config.embeddings_dir();
     if lockout::check(user, &embeddings_dir, &config.lockout_policy()).is_some() {
         return Ok(None);
     }
-    let device = config.device()?;
     // Don't light the emitter for an account with no templates.
     let enrolled = EmbeddingStore::is_enrolled(user, &embeddings_dir).unwrap_or(false);
     std::thread::scope(|s| {
         let camera = enrolled.then(|| {
             s.spawn(|| {
-                let mut camera = Camera::open(&device)?;
+                let mut camera = open_checked_camera(config, &enrolled_on, &device)?;
                 camera.start_stream()?;
                 Ok::<_, anyhow::Error>(camera)
             })
@@ -207,19 +209,31 @@ fn scan_prelude(
         let store = store?;
         let camera = match camera {
             Some(handle) => handle.join().map_err(|_| anyhow::anyhow!("camera thread panicked"))??,
-            None => Camera::open(&device)?,
+            None => open_checked_camera(config, &enrolled_on, &device)?,
         };
         Ok(Some((store, camera)))
     })
 }
 
-fn check_camera_binding(config: &FaceAuthConfig, user: &str) -> Result<()> {
-    if !config.bind_camera() {
-        return Ok(());
+/// The cameras `user` may scan from; empty allows any.
+fn bound_cameras(config: &FaceAuthConfig, user: &str) -> Result<Vec<String>> {
+    if config.bind_camera() {
+        cameras::load(user, &config.embeddings_dir())
+    } else {
+        Ok(Vec::new())
     }
-    let enrolled = cameras::load(user, &config.embeddings_dir())?;
-    let device = config.device()?;
-    cameras::check(&enrolled, cameras::camera_id(&device).as_deref(), &device)
+}
+
+/// Open `device`, then check the pin and the binding against the camera that
+/// was actually opened. A path checked beforehand can name another device by
+/// the time it is opened: `/dev/videoN` is reused after a replug, and udev can
+/// re-point a symlink.
+fn open_checked_camera(config: &FaceAuthConfig, enrolled_on: &[String], device: &str) -> Result<Camera> {
+    let camera = Camera::open(device)?;
+    let node = camera.node()?;
+    config.verify_pinned_device(&node)?;
+    cameras::check(enrolled_on, cameras::camera_id(&node).as_deref(), &node)?;
+    Ok(camera)
 }
 
 pub struct FaceAuth {
@@ -291,17 +305,13 @@ impl FaceAuth {
         Ok(())
     }
 
-    /// Refuse a camera `user` didn't enrol on, before it is opened. An error,
-    /// not a failed attempt: the lockout doesn't count it. See `cameras`.
-    fn check_camera_binding(&self, user: &str) -> Result<()> {
-        check_camera_binding(&self.config, user)
-    }
-
     /// Single-shot verification. The PAM path uses
     /// [`FaceAuth::authenticate_scan`].
     pub fn authenticate_once(&mut self, user: &str) -> Result<bool> {
-        self.config.verify_pinned_camera()?;
-        self.check_camera_binding(user)?;
+        let device = self.config.device()?;
+        self.config.verify_pinned_device(&device)?;
+        let enrolled_on = bound_cameras(&self.config, user)?;
+        cameras::check(&enrolled_on, cameras::camera_id(&device).as_deref(), &device)?;
         let embeddings_dir = self.config.embeddings_dir();
         if lockout::check(user, &embeddings_dir, &self.config.lockout_policy()).is_some() {
             return Ok(false);
@@ -317,10 +327,8 @@ impl FaceAuth {
         tracing::debug!(elapsed = ?t0.elapsed(), "store loaded");
 
         let t1 = Instant::now();
-        let frame = crate::capture::capture_ir_frame(
-            &self.config.device()?,
-            self.config.capture_timeout_ms(),
-        )?;
+        let frame = open_checked_camera(&self.config, &enrolled_on, &device)?
+            .capture_illuminated_frame(self.config.capture_timeout_ms())?;
         tracing::debug!(elapsed = ?t1.elapsed(), "frame captured");
 
         let quality = assess_frame(&frame);
@@ -592,7 +600,7 @@ impl FaceAuth {
         crate::storage::check_room(0, frames)?;
         let mut store = EmbeddingStore::default();
         let device = self.config.device()?;
-        let mut cam = Camera::open(&device)?;
+        let mut cam = open_checked_camera(&self.config, &[], &device)?;
         self.capture_embeddings(&mut cam, &mut store, frames, interval_ms, progress)?;
 
         let saved = store.embeddings.len();
@@ -629,7 +637,7 @@ impl FaceAuth {
         let most: usize = guided::Step::ALL.iter().map(|s| s.wanted()).sum();
         crate::storage::check_room(existing, most)?;
         let device = self.config.device()?;
-        let mut cam = Camera::open(&device)?;
+        let mut cam = open_checked_camera(&self.config, &[], &device)?;
         for embedding in self.capture_guided(&mut cam, progress, control)? {
             store.add_embedding(embedding);
         }
@@ -673,7 +681,7 @@ impl FaceAuth {
         let existing = store.embeddings.len();
         crate::storage::check_room(existing, frames)?;
         let device = self.config.device()?;
-        let mut cam = Camera::open(&device)?;
+        let mut cam = open_checked_camera(&self.config, &[], &device)?;
         self.capture_embeddings(&mut cam, &mut store, frames, interval_ms, progress)?;
 
         let total = store.embeddings.len();

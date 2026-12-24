@@ -11,7 +11,10 @@ path = "src/main.rs"
 
 [dependencies]
 face-auth-core = { path = "../face-auth-core" }
-image = { workspace = true }
+# Every format it can decode. Not avif: image only encodes that by default.
+image = { workspace = true, features = [
+    "bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff", "webp",
+] }
 clap = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }

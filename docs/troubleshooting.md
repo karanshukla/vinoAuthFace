@@ -61,7 +61,7 @@ If you are still facing the camera when locking, raise `guards.start_delay_ms` i
 
 ## Face auth never runs over SSH, or with the lid closed
 
-- **SSH:** Scans are skipped when `sshd` is in the process ancestry (`guards.abort_if_ssh = true`). `sudo`, `su` and polkit also skip them, even at the desk, while your account is logged in remotely: `loginctl list-sessions`, then `loginctl show-session ID -p Remote`. A `tmux` or `screen` started over SSH keeps its session open until it exits.
+- **SSH:** Scans are skipped when `sshd`, Dropbear, `mosh-server` or `tailscaled` is in the process ancestry (`guards.abort_if_ssh = true`). `sudo`, `su` and polkit also skip them, even at the desk, while your account is logged in remotely: `loginctl list-sessions`, then `loginctl show-session ID -p Remote`. A `tmux` or `screen` started over SSH keeps its session open until it exits.
 - **Closed lid:** When `guards.abort_if_lid_closed = true` (off by default), built-in cameras are skipped while the lid is shut. Leave it off if an external USB hub hides its removable port flag.
 
 ## The lock screen waits before scanning

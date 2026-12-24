@@ -59,6 +59,14 @@ fn yuyv_luma(bytes: &[u8]) -> impl Iterator<Item = u8> + '_ {
     bytes.iter().step_by(2).copied()
 }
 
+/// Bytes the visible image takes in a buffer. A driver may report more in
+/// `bytesused`, and the detector and quality gates want exactly the image
+/// (pinned by `tests::visible_bytes_leave_out_trailing_padding`).
+fn visible_bytes(pixelformat: u32, width: u32, height: u32) -> usize {
+    let bytes_per_sample = if pixelformat == V4L2_PIX_FMT_GREY { 1 } else { 2 };
+    width as usize * height as usize * bytes_per_sample
+}
+
 /// 0..=255 onto 0..=65535, the range every format is read into.
 fn widen_8_bit(sample: u8) -> u16 {
     sample as u16 * 257
@@ -267,6 +275,13 @@ impl Camera {
         Ok(Self { fd, buffers, width, height, pixelformat, stream_on: false, y16_bits: 8 })
     }
 
+    /// `/dev/videoN` for the device this descriptor is open on, whatever the
+    /// path it was opened by names now. The kernel doesn't reuse `N` while the
+    /// descriptor is open, so sysfs lookups on it describe this camera.
+    pub fn node(&self) -> Result<String> {
+        node_of(&self.fd)
+    }
+
     /// Queue every buffer and start streaming; a no-op once streaming.
     /// Calling it before `capture_frame` moves the sensor's warm-up off the
     /// critical path.
@@ -359,7 +374,8 @@ impl Camera {
                 "driver reported more bytes than the buffer holds; truncating"
             );
         }
-        let data_slice = unsafe { std::slice::from_raw_parts(mapped.ptr as *const u8, bytes_used) };
+        let image_bytes = bytes_used.min(visible_bytes(self.pixelformat, self.width, self.height));
+        let data_slice = unsafe { std::slice::from_raw_parts(mapped.ptr as *const u8, image_bytes) };
         let mut data = convert_frame_bytes(self.pixelformat, data_slice);
         if self.pixelformat == V4L2_PIX_FMT_Y16 {
             let bits = y16_bits(&data).max(self.y16_bits);
@@ -441,6 +457,17 @@ pub fn capture_ir_frame(device_path: &str, timeout_ms: i32) -> Result<IrFrame> {
 fn open_device(device_path: &str) -> Result<OwnedFd> {
     open(device_path, OFlag::O_RDWR | OFlag::O_CLOEXEC, Mode::empty())
         .map_err(|e| anyhow::anyhow!("Failed to open {}: {}", device_path, e))
+}
+
+/// The `/dev` name the kernel gives the character device `fd` is open on
+/// (pinned by `tests::an_open_device_is_named_after_its_descriptor`). An
+/// error once the device is unplugged.
+fn node_of(fd: &OwnedFd) -> Result<String> {
+    let rdev = nix::sys::stat::fstat(fd)?.st_rdev;
+    let link = format!("/sys/dev/char/{}:{}", libc::major(rdev), libc::minor(rdev));
+    let sysfs = std::fs::canonicalize(&link).map_err(|e| anyhow::anyhow!("failed to resolve {link}: {e}"))?;
+    let name = sysfs.file_name().ok_or_else(|| anyhow::anyhow!("{} has no file name", sysfs.display()))?;
+    Ok(format!("/dev/{}", name.to_string_lossy()))
 }
 
 fn ioctl(fd: i32, request: u64, arg: *mut c_void) -> Result<i32> {
@@ -670,6 +697,25 @@ mod tests {
         let fd = open_device("/dev/null").unwrap();
         let flags = unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_GETFD) };
         assert_eq!(flags & libc::FD_CLOEXEC, libc::FD_CLOEXEC);
+    }
+
+    #[test]
+    fn an_open_device_is_named_after_its_descriptor() {
+        let link = std::env::temp_dir().join(format!("face-auth-node-{}", std::process::id()));
+        let _ = std::fs::remove_file(&link);
+        std::os::unix::fs::symlink("/dev/null", &link).unwrap();
+        let fd = open_device(link.to_str().unwrap()).unwrap();
+        std::fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink("/dev/zero", &link).unwrap();
+        assert_eq!(node_of(&fd).unwrap(), "/dev/null", "the link's new target must not count");
+        std::fs::remove_file(&link).unwrap();
+    }
+
+    #[test]
+    fn visible_bytes_leave_out_trailing_padding() {
+        assert_eq!(visible_bytes(V4L2_PIX_FMT_GREY, 640, 400), 256_000);
+        assert_eq!(visible_bytes(V4L2_PIX_FMT_YUYV, 640, 400), 512_000);
+        assert_eq!(visible_bytes(V4L2_PIX_FMT_Y16, 640, 400), 512_000);
     }
 
     #[test]
