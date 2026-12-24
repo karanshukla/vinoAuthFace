@@ -27,12 +27,12 @@ pub fn start(
     payload: String,
     ctx: &vino_ui::eframe::egui::Context,
 ) {
-    state.lock().unwrap().running = true;
+    state.lock().unwrap_or_else(|e| e.into_inner()).running = true;
     let state = Arc::clone(state);
     let ctx = ctx.clone();
     std::thread::spawn(move || {
         let result = runner(&payload);
-        let mut state = state.lock().unwrap();
+        let mut state = state.lock().unwrap_or_else(|e| e.into_inner());
         state.running = false;
         state.result = Some(result);
         ctx.request_repaint();
@@ -80,7 +80,7 @@ fn run_helper(verb: &str, payload: Option<&str>, failed: &str) -> Result<String,
     let out = child.wait_with_output().map_err(|e| e.to_string())?;
     match out.status.code() {
         Some(0) => Ok(String::from_utf8_lossy(&out.stdout).trim().to_string()),
-        code if pkexec_cancelled(code) => Err("Not saved: authentication was cancelled.".into()),
+        code if pkexec_cancelled(code) => Err(format!("{failed}: authentication was cancelled.")),
         _ => {
             let err = String::from_utf8_lossy(&out.stderr);
             let err = err.trim().trim_start_matches("vinoauthface-helper: ");

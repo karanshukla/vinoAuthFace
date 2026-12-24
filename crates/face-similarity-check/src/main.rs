@@ -77,7 +77,15 @@ fn main() -> anyhow::Result<()> {
         .with_writer(std::io::stderr)
         .init();
 
-    let mut config = FaceAuthConfig::load()?;
+    extern "C" {
+        fn geteuid() -> u32;
+    }
+    let euid = unsafe { geteuid() };
+    let mut config = if euid == 0 {
+        FaceAuthConfig::load_system()?
+    } else {
+        FaceAuthConfig::load()?
+    };
     if let Some(dir) = &args.embeddings_dir {
         config.embeddings_dir = Some(dir.clone());
     }
@@ -89,7 +97,7 @@ fn main() -> anyhow::Result<()> {
     }
     config.validate()?;
 
-    let store = EmbeddingStore::load(&args.user, &config.embeddings_dir())?;
+    let store = EmbeddingStore::load_with(&args.user, &config.embeddings_dir(), config.seal_embeddings())?;
 
     // Scores across recognition models are meaningless, not just less
     // accurate. Refuse rather than print a misleading number.

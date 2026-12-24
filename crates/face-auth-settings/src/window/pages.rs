@@ -7,7 +7,7 @@ impl SettingsWindow {
     /// `face_auth_core::guided`.
     pub(super) fn face(&mut self, ui: &mut egui::Ui) {
         let run = {
-            let run = self.enrol.lock().unwrap();
+            let run = self.enrol.lock().unwrap_or_else(|e| e.into_inner());
             (run.running, run.step, run.kept, run.hint)
         };
         let (running, step, kept, hint) = run;
@@ -33,10 +33,11 @@ impl SettingsWindow {
                         skip = a11y::for_what(ui.add(Button::ghost("Skip")), "this step").clicked();
                     }
                 });
-                widgets::group_section(ui, |ui| {
-                    let text = hint.map_or("", |h| h.text());
-                    a11y::live(&widgets::chip(ui, ChipKind::Neutral, text));
-                });
+                if let Some(hint) = hint {
+                    widgets::group_section(ui, |ui| {
+                        a11y::live(&widgets::chip(ui, ChipKind::Neutral, hint.text()));
+                    });
+                }
             });
             if skip {
                 enrol::send(&self.enrol, false);
@@ -67,21 +68,30 @@ impl SettingsWindow {
                         if ui.add(Button::ghost("Cancel")).clicked() {
                             self.confirm_replace = false;
                         }
-                        if ui.add(Button::destructive("Replace")).clicked() {
+                        if ui
+                            .add_enabled(self.helper, Button::destructive("Replace"))
+                            .clicked()
+                        {
                             self.confirm_replace = false;
                             start = Some(false);
                         }
                     });
             } else if enrolled {
                 Row::new("Enrol again").show(ui, |ui, _| {
-                    if ui.add(Button::secondary("Enrol again…")).clicked() {
+                    if ui
+                        .add_enabled(self.helper, Button::secondary("Enrol again…"))
+                        .clicked()
+                    {
                         self.confirm_replace = true;
                     }
                 });
             } else {
                 Row::new("Enrol")
                     .show(ui, |ui, _| {
-                        if ui.add(Button::primary("Start")).clicked() {
+                        if ui
+                            .add_enabled(self.helper, Button::primary("Start"))
+                            .clicked()
+                        {
                             start = Some(false);
                         }
                     });
@@ -91,7 +101,10 @@ impl SettingsWindow {
                     .help("Add angles without replacing existing scans.")
                     .show(ui, |ui, _| {
                         if ui
-                            .add_enabled(!self.confirm_replace, Button::tonal("Add"))
+                            .add_enabled(
+                                self.helper && !self.confirm_replace,
+                                Button::tonal("Add"),
+                            )
                             .clicked()
                         {
                             start = Some(true);
@@ -549,7 +562,7 @@ impl SettingsWindow {
         let Some(disk) = self.disk.clone() else {
             return;
         };
-        let running = self.clean_up.lock().unwrap().running;
+        let running = self.clean_up.lock().unwrap_or_else(|e| e.into_inner()).running;
         let can = self.helper && !running;
         let mut run = None;
         widgets::group_label(ui, "Disk space");
@@ -754,7 +767,7 @@ impl SettingsWindow {
                 keys::LOCKOUT_MAX_DELAY_MS,
                 Num {
                     title: "Maximum cooldown",
-                    help: String::new(),
+                    help: "Cap on how long cooldowns can grow.".into(),
                     tone: Tone::Neutral,
                     value: secs(lockout.max_delay_ms),
                     default: 300.0,
@@ -934,7 +947,7 @@ impl SettingsWindow {
                 keys::TRAY_IDLE_MINUTES,
                 Num {
                     title: "Hide tray icon after",
-                    help: String::new(),
+                    help: "Minutes of inactivity before the tray icon hides.".into(),
                     tone: Tone::Neutral,
                     value: mine.tray_idle_minutes() as f64,
                     default: 30.0,

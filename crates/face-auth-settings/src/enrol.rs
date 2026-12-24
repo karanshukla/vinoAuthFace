@@ -90,7 +90,7 @@ pub fn start(shared: &Shared, spawner: Spawner, append: bool, ctx: &vino_ui::efr
     let mut child = match spawner(append) {
         Ok(child) => child,
         Err(e) => {
-            let mut run = shared.lock().unwrap();
+            let mut run = shared.lock().unwrap_or_else(|e| e.into_inner());
             *run = Run {
                 done: Some(Err(format!("Could not start pkexec: {e}"))),
                 ..Run::default()
@@ -99,7 +99,7 @@ pub fn start(shared: &Shared, spawner: Spawner, append: bool, ctx: &vino_ui::efr
         }
     };
     {
-        let mut run = shared.lock().unwrap();
+        let mut run = shared.lock().unwrap_or_else(|e| e.into_inner());
         *run = Run {
             running: true,
             stdin: child.stdin.take(),
@@ -112,7 +112,7 @@ pub fn start(shared: &Shared, spawner: Spawner, append: bool, ctx: &vino_ui::efr
         let mut stderr = child.stderr.take();
         if let Some(out) = child.stdout.take() {
             for line in BufReader::new(out).lines().map_while(Result::ok) {
-                shared.lock().unwrap().read(&line);
+                shared.lock().unwrap_or_else(|e| e.into_inner()).read(&line);
                 ctx.request_repaint();
             }
         }
@@ -121,7 +121,7 @@ pub fn start(shared: &Shared, spawner: Spawner, append: bool, ctx: &vino_ui::efr
             let _ = e.read_to_string(&mut err);
         }
         let status = child.wait();
-        let mut run = shared.lock().unwrap();
+        let mut run = shared.lock().unwrap_or_else(|e| e.into_inner());
         run.running = false;
         run.stdin = None;
         let code = status.ok().and_then(|s| s.code());
@@ -147,7 +147,7 @@ pub fn start(shared: &Shared, spawner: Spawner, append: bool, ctx: &vino_ui::efr
 
 /// Skip the current step, or stop the whole run without saving.
 pub fn send(shared: &Shared, cancel: bool) {
-    if let Some(stdin) = shared.lock().unwrap().stdin.as_mut() {
+    if let Some(stdin) = shared.lock().unwrap_or_else(|e| e.into_inner()).stdin.as_mut() {
         let _ = stdin.write_all(if cancel { b"cancel\n" } else { b"\n" });
         let _ = stdin.flush();
     }

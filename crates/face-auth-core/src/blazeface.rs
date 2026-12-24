@@ -150,13 +150,15 @@ fn decode(row: &[f32], (ax, ay): (f32, f32), score: f32) -> Candidate {
 fn merge(mut candidates: Vec<Candidate>) -> Vec<Candidate> {
     candidates.sort_by(|a, b| b.score.total_cmp(&a.score));
     let mut faces = Vec::new();
-    while let Some(top) = candidates.first().copied() {
-        let (group, rest): (Vec<_>, Vec<_>) = candidates.into_iter().partition(|c| c.iou(&top) > NMS_IOU);
+    while !candidates.is_empty() {
+        let top = candidates.remove(0);
+        let (mut group, rest): (Vec<_>, Vec<_>) = candidates.into_iter().partition(|c| c.iou(&top) > NMS_IOU);
+        group.push(top);
         candidates = rest;
         let total: f32 = group.iter().map(|c| c.score).sum();
         let mut face = Candidate { score: top.score, bbox: [0.0; 4], points: [(0.0, 0.0); 5] };
         for c in &group {
-            let wgt = c.score / total;
+            let wgt = if total > 0.0 { c.score / total } else { 1.0 / group.len() as f32 };
             for i in 0..4 {
                 face.bbox[i] += c.bbox[i] * wgt;
             }
@@ -193,7 +195,10 @@ fn best(outputs: &[Vec<f32>], threshold: f32) -> anyhow::Result<Option<Candidate
         if score >= threshold {
             let row = &regressors[i * REGRESSORS..(i + 1) * REGRESSORS];
             if row.iter().all(|v| v.is_finite()) {
-                candidates.push(decode(row, anchor, score));
+                let candidate = decode(row, anchor, score);
+                if candidate.area() > 0.0 {
+                    candidates.push(candidate);
+                }
             }
         }
     }
@@ -384,5 +389,17 @@ mod tests {
         .unwrap()
         .is_none());
         assert_eq!(runs, 1, "no face, no second pass");
+    }
+
+    #[test]
+    fn degenerate_boxes_terminate_in_merge_and_are_dropped_by_best() {
+        let zero = Candidate { score: 0.9, bbox: [0.5, 0.5, 0.5, 0.5], points: [(0.5, 0.5); 5] };
+        let negative = Candidate { score: 0.8, bbox: [0.6, 0.6, 0.4, 0.4], points: [(0.5, 0.5); 5] };
+        let merged = merge(vec![zero, negative]);
+        assert_eq!(merged.len(), 2);
+
+        let anchor = 16 * 16 * 2;
+        assert!(best(&outputs_with(&[(anchor, 0.0, 4.0)]), 0.5).unwrap().is_none());
+        assert!(best(&outputs_with(&[(anchor, -0.2, 4.0)]), 0.5).unwrap().is_none());
     }
 }

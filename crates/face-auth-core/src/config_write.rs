@@ -85,7 +85,12 @@ pub fn check(
     ];
     for (key, new, old, dir) in paths {
         if let Some(path) = new.as_ref().filter(|path| Some(*path) != old) {
-            trusted(Path::new(path), dir).with_context(|| format!("{key} = {path:?} is refused"))?;
+            let p = Path::new(path);
+            trusted(p, dir).with_context(|| format!("{key} = {path:?} is refused"))?;
+            if !dir && p.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("xml")) {
+                let bin = p.with_extension("bin");
+                trusted(&bin, false).with_context(|| format!("{key} weights {} are refused", bin.display()))?;
+            }
         }
     }
 
@@ -232,6 +237,23 @@ mod tests {
             let new = format!("{key} = \"/home/me/{key}\"\n");
             let err = check(None, &frame(None, &new), nothing).unwrap_err();
             assert!(format!("{err:#}").contains("untrusted"), "{key}: {err:#}");
+            assert!(check(None, &frame(None, &new), anything).is_ok());
+        }
+    }
+
+    #[test]
+    fn an_openvino_xml_model_also_requires_a_trusted_sibling_bin() {
+        let only_xml = |path: &Path, _: bool| {
+            if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("xml")) {
+                Ok(())
+            } else {
+                bail!("{} untrusted", path.display())
+            }
+        };
+        for key in ["model_path", "detector_model_path"] {
+            let new = format!("{key} = \"/usr/local/share/face-auth/net.XML\"\n");
+            let err = check(None, &frame(None, &new), only_xml).unwrap_err();
+            assert!(format!("{err:#}").contains("net.bin"), "{key}: {err:#}");
             assert!(check(None, &frame(None, &new), anything).is_ok());
         }
     }

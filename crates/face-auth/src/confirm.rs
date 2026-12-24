@@ -39,7 +39,7 @@ fn confirm_on(mut tty: File, user: &str, timeout: u8) -> bool {
     }
     let saved = unsafe { saved.assume_init() };
 
-    let _ = write!(tty, "Face matched for {user}. Press Enter to continue ");
+    let _ = write!(tty, "Face matched for {user}. Press Enter to continue (any other key declines) ");
     let _ = tty.flush();
 
     let mut raw = saved;

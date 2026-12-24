@@ -28,7 +28,7 @@ pub type Checks = Arc<Mutex<HashMap<(Kind, String), Check>>>;
 pub fn start(checks: &Checks, kind: Kind, path: String, ctx: &vino_ui::eframe::egui::Context) {
     checks
         .lock()
-        .unwrap()
+        .unwrap_or_else(|e| e.into_inner())
         .insert((kind, path.clone()), Check::Running);
     let checks = Arc::clone(checks);
     let ctx = ctx.clone();
@@ -36,7 +36,7 @@ pub fn start(checks: &Checks, kind: Kind, path: String, ctx: &vino_ui::eframe::e
         let result = check(kind, &path).map_err(|e| format!("{e:#}"));
         checks
             .lock()
-            .unwrap()
+            .unwrap_or_else(|e| e.into_inner())
             .insert((kind, path), Check::Done(result));
         ctx.request_repaint();
     });
