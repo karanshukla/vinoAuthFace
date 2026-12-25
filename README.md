@@ -44,7 +44,7 @@ You get a settings window and a tray icon too. For the `vinoauthface` command wi
 |---|---|
 | Upgrade | `sudo vinoauthface-upgrade` |
 | Add or drop the window and tray later | `sudo vinoauthface-upgrade --gui` or `--no-gui` |
-| Uninstall | `sudo vinoauthface-uninstall` (add `--purge` to delete your face data too) |
+| Uninstall | `sudo vinoauthface-upgrade --uninstall` (add `--purge` to delete your face data too) |
 
 ## Requirements
 

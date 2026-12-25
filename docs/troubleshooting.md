@@ -10,6 +10,7 @@ Diagnostic commands:
 ```bash
 sudo vinoauthface doctor                                                      # full install check
 sudo vinoauthface doctor --report                                             # anonymized report for issues
+sudo vinoauthface doctor --json                                               # the same checks, for scripts
 vinoauthface-camera-diag list                                                 # inspect V4L2 nodes
 sudo env RUST_LOG=face_auth_core=debug,vinoauthface_auth=debug vinoauthface-auth --verify $USER
 echo $?                                                                       # 0 = match, 1 = no match, 2 = error

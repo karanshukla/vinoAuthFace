@@ -3,16 +3,8 @@
 #
 #   curl -fsSL https://github.com/karanshukla/vinoAuthFace/releases/latest/download/install.sh | sudo bash
 #
-# Options go after `bash -s --`, e.g. `| sudo bash -s -- --no-settings`:
-#
-#   vN                     that release instead of the newest
-#   --no-gui               only the vinoauthface command: no tray icon or settings
-#                          window, removing them if they're installed
-#   --gui                  add both to an install that left them out
-#   --no-settings          no settings window (docs/settings.md)
-#   --with-settings        add it to an install that left it out
-#   --no-tray              no tray icon, nor the settings window, which needs it
-#   --login=off|both|face  face unlock at the KDE login screen
+# Options go after `bash -s --`, e.g. `| sudo bash -s -- --no-settings`.
+# `--help` lists them.
 #
 # It downloads the release's source bundle and SHA256SUMS, checks the one
 # against the other, and runs that release's own deploy.sh with --prebuilt:
@@ -45,6 +37,24 @@ fail() {
     for line in "$@"; do printf '  %s\n' "$line" >&2; done
 }
 
+# A function, not `sed "$0"`: piped into bash, $0 is the shell.
+usage() {
+    cat <<'EOF'
+Usage: sudo ./install.sh [options]
+   or: curl -fsSL .../install.sh | sudo bash -s -- [options]
+
+  vN                     that release instead of the newest
+  --no-gui               only the vinoauthface command: no tray icon or settings
+                         window, removing them if they're installed
+  --gui                  add both to an install that left them out
+  --no-settings          no settings window (docs/settings.md)
+  --with-settings        add it to an install that left it out
+  --no-tray              no tray icon, nor the settings window, which needs it
+  --login=off|both|face  face unlock at the KDE login screen
+  -h, --help             show this and exit
+EOF
+}
+
 # Run as a file from a git checkout. Piped into bash there is no file, and the
 # copy vinoauthface-upgrade runs has no .git beside it.
 run_from_checkout() {
@@ -58,6 +68,7 @@ main() {
     local deploy_args=(--prebuilt)
     for arg in "$@"; do
         case "$arg" in
+            -h|--help) usage; return 0 ;;
             v[0-9]*)
                 if ! [[ "$arg" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then
                     fail "Not a release tag: '$arg'"

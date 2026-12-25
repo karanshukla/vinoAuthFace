@@ -28,6 +28,7 @@ sudo ./deploy.sh
 | `--with-settings` | Add the settings window to an install that left it out |
 | `--no-tray` | Skip the [tray icon](tray.md) and the settings window, which needs it |
 | `--login=off\|both\|face` | Configure KDE [login screen](pam.md#login-screen) mode |
+| `-h`, `--help` | List the options and exit, without root or a download (`deploy.sh` takes it too) |
 
 Re-running the installer keeps your existing config, face templates, and PAM settings.
 
@@ -37,7 +38,7 @@ Every install adds four commands to `/usr/local/bin`:
 
 | Command | Purpose |
 |---|---|
-| `vinoauthface-upgrade` | Upgrade or switch releases ([Updating](#updating)) |
+| `vinoauthface-upgrade` | Upgrade, switch releases ([Updating](#updating)) or uninstall |
 | `vinoauthface-setup` | Re-apply PAM hooks, login-screen mode, Bitwarden policy, and SELinux rules |
 | `vinoauthface-pin-camera` | Pin the IR camera by physical USB port ([Pinning the camera](#pinning-the-camera-recommended)) |
 | `vinoauthface-uninstall` | Remove vinoAuthFace ([Uninstalling](#uninstalling)) |
@@ -182,6 +183,7 @@ sudo vinoauthface-upgrade          # latest release (alias: vinoauthface-update)
 sudo vinoauthface-upgrade vN       # switch to release vN
 sudo vinoauthface-upgrade --force  # reinstall current release
 sudo vinoauthface-upgrade --no-gui # remove the tray and settings window (--gui adds them)
+vinoauthface-upgrade --help        # list the options
 ```
 
 `vinoauthface-upgrade` preserves config, templates, PAM hooks, `--no-tray`, and whether the settings window is installed. From a source checkout, run `git pull && sudo ./deploy.sh`.
@@ -198,8 +200,8 @@ Use `deploy.sh` instead if you changed models, config defaults, PAM hooks, or SE
 ## Uninstalling
 
 ```bash
-sudo vinoauthface-uninstall           # keeps face templates
-sudo vinoauthface-uninstall --purge   # also removes templates and the face-auth group
+sudo vinoauthface-upgrade --uninstall           # keeps face templates
+sudo vinoauthface-upgrade --uninstall --purge   # also removes templates and the face-auth group
 ```
 
-`./uninstall.sh` in a source checkout runs the same script. It strips added PAM lines while preserving other edits made to your PAM files.
+`sudo vinoauthface-uninstall`, and `sudo ./uninstall.sh` in a source checkout, run the same script. It strips added PAM lines while preserving other edits made to your PAM files.

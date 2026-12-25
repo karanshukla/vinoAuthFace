@@ -121,8 +121,23 @@ WITH_SETTINGS="${FACE_AUTH_SETTINGS:-}"
 PREBUILT="${FACE_AUTH_PREBUILT:-0}"
 REMOVE_GUI=0
 USAGE="Usage: sudo ./deploy.sh [--prebuilt] [--gui|--no-gui] [--no-tray] [--with-settings|--no-settings] [--login=off|both|face]"
+usage() {
+    cat <<EOF
+$USAGE
+
+  --prebuilt             install the release binaries; no build
+  --gui                  the tray icon and settings window (the default)
+  --no-gui               neither, removing them if they're installed
+  --no-tray              no tray icon, nor the settings window, which needs it
+  --with-settings        add the settings window to an install that left it out
+  --no-settings          skip or remove the settings window
+  --login=off|both|face  face unlock at the KDE login screen
+  -h, --help             show this and exit
+EOF
+}
 for arg in "$@"; do
     case "$arg" in
+        -h|--help) usage; exit 0 ;;
         --gui) WITH_TRAY=1; WITH_SETTINGS=1; REMOVE_GUI=0 ;;
         --no-gui) WITH_TRAY=0; WITH_SETTINGS=0; REMOVE_GUI=1 ;;
         --with-tray) WITH_TRAY=1 ;;
@@ -1392,4 +1407,4 @@ elif [ -x "$BIN_DIR/vinoauthface-tray" ]; then
 fi
 printf '  %-10s %s\n' "Upgrade" "sudo vinoauthface-upgrade (when doctor or the tray says there's a new release)"
 printf '  %-10s %s\n' "Setup" "sudo vinoauthface-setup (if an update resets /etc/pam.d)"
-printf '  %-10s %s\n' "Uninstall" "sudo vinoauthface-uninstall"
+printf '  %-10s %s\n' "Uninstall" "sudo vinoauthface-upgrade --uninstall"

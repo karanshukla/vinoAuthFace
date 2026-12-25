@@ -76,6 +76,32 @@ pub fn report(checks: &[Check]) -> i32 {
     exit_code(checks)
 }
 
+/// `--json`: prints only the JSON, with the same exit code as `report`.
+pub fn report_json(checks: &[Check]) -> i32 {
+    println!("{}", json(checks));
+    exit_code(checks)
+}
+
+/// The checks and details of the table, with the keys and status words of the
+/// other vino apps' doctors. `label` is a copy of `name`; `failed` names the
+/// failed checks.
+fn json(checks: &[Check]) -> String {
+    let rows: Vec<_> = checks
+        .iter()
+        .map(|c| {
+            let status = match c.status {
+                Status::Ok => "ok",
+                Status::Warn => "warn",
+                Status::Fail => "FAIL",
+                Status::Info => "??",
+            };
+            serde_json::json!({ "name": c.name, "label": c.name, "status": status, "detail": c.detail })
+        })
+        .collect();
+    let failed: Vec<&str> = checks.iter().filter(|c| c.status == Status::Fail).map(|c| c.name.as_str()).collect();
+    serde_json::json!({ "checks": rows, "failed": failed }).to_string()
+}
+
 fn table(checks: &[Check]) -> String {
     let mut out = String::new();
     for c in checks {
@@ -131,6 +157,24 @@ mod tests {
             table(&checks),
             "[ok  ] camera             /dev/video2\n[FAIL] sealing            on, but no TPM found\n\n1 failed, 0 warning(s)\n"
         );
+    }
+
+    #[test]
+    fn json_has_every_check_and_names_the_failed_ones() {
+        let checks = vec![
+            check(Status::Ok, "camera", "/dev/video2"),
+            check(Status::Info, "sealing", "off"),
+            check(Status::Fail, "PAM", "no \"service\" is hooked"),
+        ];
+        let out: serde_json::Value = serde_json::from_str(&json(&checks)).unwrap();
+        assert_eq!(out["failed"], serde_json::json!(["PAM"]));
+        assert_eq!(out["checks"].as_array().unwrap().len(), 3);
+        assert_eq!(
+            out["checks"][2],
+            serde_json::json!({ "name": "PAM", "label": "PAM", "status": "FAIL", "detail": "no \"service\" is hooked" })
+        );
+        assert_eq!(out["checks"][0]["status"], "ok");
+        assert_eq!(out["checks"][1]["status"], "??");
     }
 
     #[test]

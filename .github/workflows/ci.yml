@@ -94,6 +94,15 @@ jobs:
           shellcheck -S warning deploy.sh setup.sh uninstall.sh pin-camera.sh update.sh upgrade.sh login-mode.sh \
             setting-mode.sh install.sh scripts/*.sh
 
+      # As the runner user, so a root check ahead of the help would fail these.
+      - name: --help needs neither root nor an install
+        run: |
+          for script in install.sh deploy.sh upgrade.sh packaging/vinoauthface-upgrade; do
+            bash "$script" --help | grep '^Usage:'
+            bash "$script" -h | grep '^Usage:'
+          done
+          bash -s -- --help < install.sh | grep -e --no-gui
+
       - name: Run unit tests
         run: cargo test --workspace --locked
 
@@ -493,7 +502,14 @@ jobs:
           # A bundle SHA256SUMS doesn't match: refused before anything unpacks.
           echo tampered >> /tmp/fake-release/vinoauthface-source.tar.gz
           if install_sh v999; then echo "installed a tampered bundle"; exit 1; fi
-          sudo ./uninstall.sh
+          # --uninstall takes --purge and nothing else, and refusing changes nothing.
+          if sudo vinoauthface-upgrade --uninstall --force; then exit 1; fi
+          if sudo vinoauthface-upgrade --uninstall v999; then exit 1; fi
+          if sudo vinoauthface-upgrade --purge; then exit 1; fi
+          test -x /usr/local/bin/vinoauthface
+          sudo vinoauthface-upgrade --uninstall
+          test ! -e /usr/local/bin/vinoauthface
+          if sudo bash upgrade.sh --uninstall; then echo "uninstalled twice"; exit 1; fi
           test ! -e /usr/local/bin/vinoauthface-upgrade
           test ! -L /usr/local/bin/vinoauthface-update
           test ! -e /usr/local/bin/vinoauthface-setup

@@ -5,6 +5,9 @@ the pull requests in each one; this file says what changed for you.
 
 ## Unreleased
 
+- **`vinoauthface-upgrade --uninstall` removes vinoAuthFace,** and `--purge` deletes your face templates too. `vinoauthface-uninstall` still works.
+- **`--help` and `-h` work on `install.sh`, `deploy.sh` and `vinoauthface-upgrade`,** without root or a download.
+- **`vinoauthface doctor --json`** prints the checks for scripts.
 - **`--no-gui` installs only the `vinoauthface` command.** `install.sh`, `deploy.sh` and `vinoauthface-upgrade` take it, and it removes the tray icon and settings window from an install that has them. `--gui` adds them. `--no-tray` and `--no-settings` still work.
 - **Reinstalling keeps a tray-free install that way.** Running `install.sh` or `deploy.sh` again used to add the tray back.
 - **The settings window can use your desktop's title bar.** Turn on System title bar on the Personal page; it's off by default.

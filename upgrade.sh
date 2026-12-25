@@ -17,6 +17,7 @@ set -euo pipefail
 #   sudo vinoauthface-upgrade --force  # reinstall even if already on it
 #   sudo vinoauthface-upgrade --no-gui # drop the tray and settings window
 #   sudo vinoauthface-upgrade --gui    # add them
+#   sudo vinoauthface-upgrade --uninstall [--purge]  # run the installed uninstaller
 
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
     BOLD=$'\e[1m' GREEN=$'\e[32m' RED=$'\e[31m' RESET=$'\e[0m'
@@ -31,12 +32,32 @@ fail() {
     for line in "$@"; do printf '  %s\n' "$line" >&2; done
 }
 
-USAGE="Usage: sudo vinoauthface-upgrade [vN] [--force] [--gui|--no-gui]"
+USAGE="Usage: sudo vinoauthface-upgrade [vN] [--force] [--gui|--no-gui] | --uninstall [--purge]"
+# Where deploy.sh puts it. Fixed, so root never runs one found some other way.
+UNINSTALLER="/usr/local/share/face-auth/uninstall.sh"
+usage() {
+    cat <<EOF
+$USAGE
+
+  vN           that release instead of the newest (also to go back)
+  --force      reinstall even if already on it
+  --gui        add the tray icon and settings window
+  --no-gui     remove them
+  --uninstall  remove vinoAuthFace, keeping face templates
+  --purge      with --uninstall: remove face templates too
+  -h, --help   show this and exit
+EOF
+}
 TAG=""
 GUI=""
 FORCE=0
+UNINSTALL=0
+PURGE=0
 for arg in "$@"; do
     case "$arg" in
+        -h|--help) usage; exit 0 ;;
+        --uninstall) UNINSTALL=1 ;;
+        --purge) PURGE=1 ;;
         --force) FORCE=1 ;;
         # Changes what is installed, so it runs on the current release too.
         --gui|--no-gui) GUI="$arg"; FORCE=1 ;;
@@ -49,9 +70,31 @@ if [ -n "$TAG" ] && ! [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then
     exit 1
 fi
 
-if [ "$(id -u)" -ne 0 ]; then
-    fail "Run this with sudo" "It runs deploy.sh, which installs into /usr/local, /etc and /var/lib."
+if [ "$UNINSTALL" = 1 ]; then
+    for arg in "$@"; do
+        case "$arg" in
+            --uninstall|--purge) ;;
+            *) fail "--uninstall takes only --purge, not '$arg'" "$USAGE"; exit 1 ;;
+        esac
+    done
+elif [ "$PURGE" = 1 ]; then
+    fail "--purge only goes with --uninstall" "$USAGE"
     exit 1
+fi
+
+if [ "$(id -u)" -ne 0 ]; then
+    fail "Run this with sudo" "It installs into, or removes from, /usr/local, /etc and /var/lib."
+    exit 1
+fi
+
+if [ "$UNINSTALL" = 1 ]; then
+    if [ ! -f "$UNINSTALLER" ]; then
+        fail "vinoAuthFace isn't installed" "There is no $UNINSTALLER."
+        exit 1
+    fi
+    UNINSTALL_ARGS=()
+    [ "$PURGE" = 1 ] && UNINSTALL_ARGS+=(--purge)
+    exec bash "$UNINSTALLER" "${UNINSTALL_ARGS[@]}"
 fi
 
 # Keep in step with deploy.sh.
