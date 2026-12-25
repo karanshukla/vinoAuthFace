@@ -67,13 +67,21 @@ pub fn caller_tty(pam_tty: Option<&str>, uid: u32) -> Option<File> {
         .or_else(|| pam_tty.and_then(|p| open_pam_tty(p, uid)))
 }
 
+fn is_dev_tty_path(p: &Path) -> bool {
+    if p.components().any(|c| c.as_os_str() == "..") {
+        return false;
+    }
+    p.parent() == Some(Path::new("/dev/pts"))
+        || (p.parent() == Some(Path::new("/dev"))
+            && p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("tty")))
+}
+
 /// `PAM_TTY` is caller supplied, so it is only opened when it names a terminal
 /// device, is not a symlink, and belongs to `uid`: the worst a caller can do
 /// is have fixed lines printed, and a key read, on their own terminal.
 fn open_pam_tty(path: &str, uid: u32) -> Option<File> {
     let p = Path::new(path);
-    let in_dev = p.starts_with("/dev/pts/") || p.starts_with("/dev/tty");
-    if !in_dev || p.components().any(|c| c.as_os_str() == "..") {
+    if !is_dev_tty_path(p) {
         return None;
     }
     let file = OpenOptions::new()
@@ -146,6 +154,25 @@ mod tests {
         assert!(open_pam_tty("/etc/passwd", uid).is_none());
         assert!(open_pam_tty("/dev/pts/../null", uid).is_none());
         assert!(open_pam_tty("/dev/null", uid).is_none());
+    }
+
+    #[test]
+    fn dev_tty_path_accepts_vts_and_ptys_only() {
+        for ok in ["/dev/tty", "/dev/tty1", "/dev/tty63", "/dev/pts/0"] {
+            assert!(is_dev_tty_path(Path::new(ok)), "{ok}");
+        }
+        for bad in [
+            "/dev/null",
+            "/dev/tty/../null",
+            "/dev/pts/..",
+            "/dev/pts/0/extra",
+            "/dev/tty/foo",
+            "/tmp/tty1",
+            "/dev/pts",
+            "/dev/pts/",
+        ] {
+            assert!(!is_dev_tty_path(Path::new(bad)), "{bad}");
+        }
     }
 
     #[test]
