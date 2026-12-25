@@ -665,13 +665,23 @@ fn inapplicable_rows_hide_when_their_parent_setting_is_off() {
 fn the_system_title_bar_is_off_until_switched_on_and_stays_out_of_face_auth_toml() {
     let (mut w, system, mine) = window(Page::You, "title-bar", None, refuse);
     let file = system.with_file_name("window.toml");
-    assert!(!files::system_title_bar(&file));
+    assert_eq!(files::WindowLook::load(&file), files::WindowLook::default());
     w.window_file.clone_from(&file);
     w.app_title_bar = true;
     let mut h = harness(w, WIDE, Theme::Light);
     h.get_by_role_and_label(Role::Switch, "System title bar").click_accesskit();
     settle(&mut h);
     assert!(!h.state().app_title_bar);
-    assert!(files::system_title_bar(&file));
+    let saved = files::WindowLook::load(&file);
+    assert_eq!(saved, files::WindowLook { system_title_bar: true, system_colors: false });
     assert!(!mine.exists());
+}
+
+#[test]
+fn the_system_colors_are_kept_beside_the_title_bar() {
+    let (_w, system, _mine) = window(Page::You, "system-colors", None, refuse);
+    let file = system.with_file_name("window.toml");
+    let look = files::WindowLook { system_title_bar: false, system_colors: true };
+    look.save(&file).unwrap();
+    assert_eq!(files::WindowLook::load(&file), look);
 }

@@ -249,8 +249,8 @@ pub struct SettingsWindow {
     /// The window's buttons and edges are drawn here, not by the desktop
     /// (vino-ui's `window`).
     app_title_bar: bool,
-    system_title_bar: bool,
-    /// Where `system_title_bar` is kept; tests point it elsewhere.
+    look: files::WindowLook,
+    /// Where `look` is kept; tests point it elsewhere.
     pub(crate) window_file: PathBuf,
     text_scale: f32,
     /// About's Updates row.
@@ -325,7 +325,7 @@ impl SettingsWindow {
             focused: false,
             kde_header: None,
             app_title_bar: false,
-            system_title_bar: false,
+            look: files::WindowLook::default(),
             window_file: files::window_path(),
             text_scale: 1.0,
             updater: updater(helper),
@@ -859,8 +859,8 @@ fn slider(
 }
 
 pub fn run(page: Option<Page>) -> ExitCode {
-    let system_title_bar = files::system_title_bar(&files::window_path());
-    let app_title_bar = vino_ui::window::app_title_bar_unless(system_title_bar);
+    let look = files::WindowLook::load(&files::window_path());
+    let app_title_bar = vino_ui::window::app_title_bar_unless(look.system_title_bar);
     let options = vino_ui::eframe::NativeOptions {
         viewport: vino_ui::window::viewport(
             egui::ViewportBuilder::default()
@@ -883,9 +883,10 @@ pub fn run(page: Option<Page>) -> ExitCode {
         options,
         Box::new(move |cc| {
             theme::install(&cc.egui_ctx);
+            theme::use_system_colours(&cc.egui_ctx, look.system_colors);
             let mut window = SettingsWindow::new(&cc.egui_ctx, page);
             window.app_title_bar = app_title_bar;
-            window.system_title_bar = system_title_bar;
+            window.look = look;
             Ok(Box::new(App(window)))
         }),
     );
