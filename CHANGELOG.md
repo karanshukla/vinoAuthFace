@@ -5,6 +5,8 @@ the pull requests in each one; this file says what changed for you.
 
 ## Unreleased
 
+- **`--no-gui` installs only the `vinoauthface` command.** `install.sh`, `deploy.sh` and `vinoauthface-upgrade` take it, and it removes the tray icon and settings window from an install that has them. `--gui` adds them. `--no-tray` and `--no-settings` still work.
+- **Reinstalling keeps a tray-free install that way.** Running `install.sh` or `deploy.sh` again used to add the tray back.
 - **The settings window can use your desktop's title bar.** Turn on System title bar on the Personal page; it's off by default.
 - **It can use your desktop's colors too.** System colors, beside it, takes KDE's whole color scheme, or the accent color on other desktops. Also off by default, and kept readable whatever the scheme.
 - **`sudo`, `su` and polkit skip the face scan while your account is logged in remotely.** The SSH check only looked at parent processes, which a reattached `tmux` or a user service doesn't have. The lock screen is unaffected. `guards.abort_if_ssh = false` turns off both checks.

@@ -38,11 +38,12 @@ sudo -k && sudo true
 sudo vinoauthface-pin-camera /dev/videoN
 ```
 
-You get a settings window and a tray icon too. Skip them with `--no-settings` or `--no-tray` after `bash -s --`. To build from source, clone the repo and run `sudo ./deploy.sh`. [Installing](docs/install.md) has every option.
+You get a settings window and a tray icon too. For the `vinoauthface` command without them, use `sudo bash -s -- --no-gui`. To build from source, clone the repo and run `sudo ./deploy.sh`. [Installing](docs/install.md) has every option.
 
 | To | Run |
 |---|---|
 | Upgrade | `sudo vinoauthface-upgrade` |
+| Add or drop the window and tray later | `sudo vinoauthface-upgrade --gui` or `--no-gui` |
 | Uninstall | `sudo vinoauthface-uninstall` (add `--purge` to delete your face data too) |
 
 ## Requirements

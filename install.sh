@@ -6,6 +6,9 @@
 # Options go after `bash -s --`, e.g. `| sudo bash -s -- --no-settings`:
 #
 #   vN                     that release instead of the newest
+#   --no-gui               only the vinoauthface command: no tray icon or settings
+#                          window, removing them if they're installed
+#   --gui                  add both to an install that left them out
 #   --no-settings          no settings window (docs/settings.md)
 #   --with-settings        add it to an install that left it out
 #   --no-tray              no tray icon, nor the settings window, which needs it

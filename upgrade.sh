@@ -15,6 +15,8 @@ set -euo pipefail
 #   sudo vinoauthface-upgrade          # the newest release
 #   sudo vinoauthface-upgrade v3       # a specific one (also to go back)
 #   sudo vinoauthface-upgrade --force  # reinstall even if already on it
+#   sudo vinoauthface-upgrade --no-gui # drop the tray and settings window
+#   sudo vinoauthface-upgrade --gui    # add them
 
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
     BOLD=$'\e[1m' GREEN=$'\e[32m' RED=$'\e[31m' RESET=$'\e[0m'
@@ -29,12 +31,15 @@ fail() {
     for line in "$@"; do printf '  %s\n' "$line" >&2; done
 }
 
-USAGE="Usage: sudo vinoauthface-upgrade [vN] [--force]"
+USAGE="Usage: sudo vinoauthface-upgrade [vN] [--force] [--gui|--no-gui]"
 TAG=""
+GUI=""
 FORCE=0
 for arg in "$@"; do
     case "$arg" in
         --force) FORCE=1 ;;
+        # Changes what is installed, so it runs on the current release too.
+        --gui|--no-gui) GUI="$arg"; FORCE=1 ;;
         v[0-9]*) TAG="$arg" ;;
         *) fail "Unknown option '$arg'" "$USAGE"; exit 1 ;;
     esac
@@ -79,7 +84,11 @@ ok Version "${INSTALLED:-nothing} installed, installing $TAG"
 
 # A --no-tray install stays one.
 DEPLOY_ARGS=()
-[ -x /usr/local/bin/vinoauthface-tray ] || DEPLOY_ARGS+=(--no-tray)
+if [ -n "$GUI" ]; then
+    DEPLOY_ARGS+=("$GUI")
+elif [ ! -x /usr/local/bin/vinoauthface-tray ]; then
+    DEPLOY_ARGS+=(--no-tray)
+fi
 
 printf '\n'
 bash /usr/local/share/face-auth/install.sh "$TAG" "${DEPLOY_ARGS[@]}"
