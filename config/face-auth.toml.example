@@ -208,8 +208,9 @@ scan_duration_ms = 5000
 # build) or "openvino" (needs a build with the `npu` feature, which deploy.sh
 # does automatically when it finds an OpenVINO install, and keeps in sync).
 # backend = "tract"
-# OpenVINO device when backend = "openvino": "NPU", "GPU" or "CPU".
-# npu_device = "NPU"
+# OpenVINO device when backend = "openvino": "auto" (default; picks NPU,
+# then GPU, then CPU), "NPU", "GPU" or "CPU".
+# npu_device = "auto"
 
 # ---------------------------------------------------------------------------
 # Advanced (the defaults are right for nearly everyone)

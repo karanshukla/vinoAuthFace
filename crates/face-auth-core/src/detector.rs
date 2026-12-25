@@ -318,7 +318,7 @@ pub enum FaceDetector {
 
 impl FaceDetector {
     /// `backend` is "tract" (pure-Rust CPU) or "openvino", which needs a build
-    /// with the `npu` feature and runs on `device` ("NPU", "GPU" or "CPU").
+    /// with the `npu` feature and runs on `device` ("auto", "NPU", "GPU" or "CPU").
     pub fn new(model_path: &str, threshold: f32, backend: &str, device: &str) -> anyhow::Result<Self> {
         if !std::path::Path::new(model_path).exists() {
             anyhow::bail!("face detector model not found at {model_path}");
