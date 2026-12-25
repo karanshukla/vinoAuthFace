@@ -474,6 +474,20 @@ jobs:
           cmp /usr/local/bin/vinoauthface-tray /tmp/fake-bins/vinoauthface-tray-x86_64-unknown-linux-musl
           test "$(stat -c %U:%G:%a /usr/local/bin/vinoauthface-auth)" = root:face-auth:2755
           grep -q 'pam_exec\.so.*face-auth' /etc/pam.d/sudo
+          # --no-gui takes the tray and its root helper away, and a reinstall keeps it that way.
+          no_gui() {
+            test -x /usr/local/bin/vinoauthface
+            for f in /usr/local/bin/vinoauthface-tray /usr/local/libexec/vinoauthface-helper \
+                /etc/xdg/autostart/vinoauthface-tray.desktop; do
+              test ! -e "$f" || { echo "$1 left $f"; exit 1; }
+            done
+          }
+          install_sh v999 --no-gui
+          no_gui "--no-gui"
+          install_sh v999
+          no_gui "a reinstall"
+          install_sh v999 --gui
+          test -x /usr/local/bin/vinoauthface-tray
           # An option deploy.sh doesn't know stops it before anything changes.
           if install_sh v999 --nope; then exit 1; fi
           # A bundle SHA256SUMS doesn't match: refused before anything unpacks.

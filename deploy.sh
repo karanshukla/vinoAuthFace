@@ -94,7 +94,9 @@ cargo_build() {
 
 # ---- Options ----
 # The tray icon, its root helper and polkit actions (docs/tray.md) install by
-# default. --no-tray (or FACE_AUTH_TRAY=0) skips them; --with-tray is kept as a
+# default. --no-gui leaves out both the tray and the settings window, or removes
+# them, and --gui adds both. With neither, a re-deploy of an install without the
+# tray leaves it out. --no-tray (or FACE_AUTH_TRAY=0) skips them; --with-tray is kept as a
 # no-op so existing invocations keep working.
 #
 # --login=off|both|face sets face unlock at the KDE login screen (Plasma Login or SDDM)
@@ -113,13 +115,16 @@ cargo_build() {
 # --build-runtime is accepted and ignored: it compiled ONNX Runtime to get a
 # newer OpenVINO, and face-auth never uses ONNX Runtime. OpenVINO alone now
 # comes prebuilt (see the ovfetch section below).
-WITH_TRAY="${FACE_AUTH_TRAY:-1}"
+WITH_TRAY="${FACE_AUTH_TRAY:-}"
 LOGIN_MODE="${FACE_AUTH_LOGIN:-}"
 WITH_SETTINGS="${FACE_AUTH_SETTINGS:-}"
 PREBUILT="${FACE_AUTH_PREBUILT:-0}"
-USAGE="Usage: sudo ./deploy.sh [--prebuilt] [--no-tray] [--with-settings|--no-settings] [--login=off|both|face]"
+REMOVE_GUI=0
+USAGE="Usage: sudo ./deploy.sh [--prebuilt] [--gui|--no-gui] [--no-tray] [--with-settings|--no-settings] [--login=off|both|face]"
 for arg in "$@"; do
     case "$arg" in
+        --gui) WITH_TRAY=1; WITH_SETTINGS=1; REMOVE_GUI=0 ;;
+        --no-gui) WITH_TRAY=0; WITH_SETTINGS=0; REMOVE_GUI=1 ;;
         --with-tray) WITH_TRAY=1 ;;
         --no-tray) WITH_TRAY=0 ;;
         --with-settings) WITH_SETTINGS=1 ;;
@@ -130,6 +135,12 @@ for arg in "$@"; do
         *) fail "Unknown option '$arg'" "$USAGE"; exit 1 ;;
     esac
 done
+# The settings window needs the tray's helper, so asking for it asks for both.
+if [ -z "$WITH_TRAY" ]; then
+    WITH_TRAY=1
+    [ "$WITH_SETTINGS" != 1 ] && [ -f /usr/local/bin/vinoauthface ] \
+        && [ ! -f /usr/local/bin/vinoauthface-tray ] && WITH_TRAY=0
+fi
 if [ -z "$WITH_SETTINGS" ]; then
     WITH_SETTINGS=1
     [ -f /usr/local/bin/vinoauthface-tray ] && [ ! -f /usr/local/bin/vinoauthface-settings ] && WITH_SETTINGS=0
@@ -967,6 +978,15 @@ if [ -n "$TRAY_SRC" ]; then
             "$POLKIT_ACTIONS_DIR/io.github.karanshukla.vinoauthface.policy" 2>/dev/null || true
         [ -n "$SETTINGS_SRC" ] && restorecon "$BIN_DIR/vinoauthface-settings" 2>/dev/null || true
     fi
+elif [ "$REMOVE_GUI" = 1 ]; then
+    # A running tray keeps running until logout, with nothing left for it to call.
+    rm -f "$BIN_DIR/vinoauthface-tray" "$BIN_DIR/vinoauthface-settings" /usr/local/libexec/vinoauthface-helper \
+        /usr/share/polkit-1/actions/io.github.karanshukla.vinoauthface.policy \
+        /usr/local/share/polkit-1/actions/io.github.karanshukla.vinoauthface.policy \
+        /etc/xdg/autostart/vinoauthface-tray.desktop \
+        /usr/local/share/applications/vinoauthface-{tray,enrol,settings}.desktop \
+        /usr/local/share/icons/hicolor/scalable/apps/vinoauthface.svg \
+        /usr/local/share/icons/hicolor/symbolic/apps/vinoauthface{,-scanning,-attention}-symbolic.svg
 elif [ "$WITH_TRAY" = 1 ]; then
     warn Tray "No tray binaries to install (no Rust toolchain, and the release has none)."
 fi

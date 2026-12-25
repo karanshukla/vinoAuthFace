@@ -22,6 +22,8 @@ sudo ./deploy.sh
 | Option | Effect |
 |---|---|
 | `vN` | Install release `vN` instead of the latest release |
+| `--no-gui` | Install only the `vinoauthface` command, and remove the tray icon and settings window if they're there |
+| `--gui` | Add both to an install that left them out |
 | `--no-settings` | Skip or remove the [settings window](settings.md) |
 | `--with-settings` | Add the settings window to an install that left it out |
 | `--no-tray` | Skip the [tray icon](tray.md) and the settings window, which needs it |
@@ -179,6 +181,7 @@ Remove the module with `sudo semodule -r face_auth`.
 sudo vinoauthface-upgrade          # latest release (alias: vinoauthface-update)
 sudo vinoauthface-upgrade vN       # switch to release vN
 sudo vinoauthface-upgrade --force  # reinstall current release
+sudo vinoauthface-upgrade --no-gui # remove the tray and settings window (--gui adds them)
 ```
 
 `vinoauthface-upgrade` preserves config, templates, PAM hooks, `--no-tray`, and whether the settings window is installed. From a source checkout, run `git pull && sudo ./deploy.sh`.
