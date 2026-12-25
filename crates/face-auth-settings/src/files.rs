@@ -3,7 +3,7 @@
 
 use crate::keys::{self, Key};
 use face_auth_core::FaceAuthConfig;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub struct ConfigFile {
     pub path: PathBuf,
@@ -93,4 +93,30 @@ impl ConfigFile {
 /// `~/.config/face-auth.toml`, the file the PAM path reads as the user's.
 pub fn user_path() -> PathBuf {
     dirs::config_dir().unwrap_or_else(|| PathBuf::from(".config")).join("face-auth.toml")
+}
+
+/// `~/.config/vinoauthface/window.toml`: how this window looks. Kept out of
+/// face-auth.toml, which the PAM path reads.
+pub fn window_path() -> PathBuf {
+    dirs::config_dir().unwrap_or_else(|| PathBuf::from(".config")).join("vinoauthface/window.toml")
+}
+
+const SYSTEM_TITLE_BAR: &str = "system_title_bar";
+
+/// Whether the window has the desktop's title bar; false when the file is
+/// missing or broken.
+pub fn system_title_bar(path: &Path) -> bool {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| toml::from_str::<toml::Table>(&text).ok())
+        .and_then(|table| table.get(SYSTEM_TITLE_BAR)?.as_bool())
+        .unwrap_or(false)
+}
+
+pub fn save_system_title_bar(path: &Path, on: bool) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let text = format!("{SYSTEM_TITLE_BAR} = {on}\n");
+    face_auth_core::config_write::write_atomic(path, &text).map_err(|e| format!("{e:#}"))
 }
