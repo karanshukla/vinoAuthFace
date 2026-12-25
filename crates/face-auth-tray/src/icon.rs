@@ -154,9 +154,10 @@ fn hex(Rgba(r, g, b, _): Rgba) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
-/// The installed app icon (`vinoauthface.svg`): the ready state.
+/// The installed app icon (`vinoauthface.svg`): the ready state, cropped to a
+/// 2-unit margin like the other vino apps' so docks draw them the same size.
 pub fn app_svg() -> String {
-    let mut svg = String::from("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\">\n");
+    let mut svg = String::from("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"2 2 60 60\">\n");
     let mut line = |element: String| {
         svg.push_str("  ");
         svg.push_str(&element);
