@@ -61,6 +61,17 @@ pub fn device_fallback() -> Option<&'static str> {
     DEVICE_CACHE.fallback.get().map(String::as_str)
 }
 
+/// The OpenVINO device the models compiled for, once one has.
+pub fn selected_device() -> Option<&'static str> {
+    DEVICE_CACHE.selected.get().map(String::as_str)
+}
+
+/// Whether the kernel driver has an NPU node, `/dev/accel/accel*`.
+pub fn npu_node_present() -> bool {
+    std::fs::read_dir("/dev/accel")
+        .is_ok_and(|mut dir| dir.any(|e| e.is_ok_and(|e| e.file_name().to_string_lossy().starts_with("accel"))))
+}
+
 /// Ordered OpenVINO device candidates to try for a configured `device`:
 /// - `"auto"` (case-insensitive): `["NPU", "GPU", "CPU"]`
 /// - `"NPU"` (case-insensitive): `["NPU", "GPU", "CPU"]`
@@ -114,7 +125,9 @@ pub(crate) fn openvino_or_cpu<T>(
             Err(e) if e.is::<OpenVinoMissing>() || is_last => return Err(e),
             Err(e) => {
                 let next = &candidates[start + offset + 1];
-                if is_auto {
+                // Under auto a machine without an NPU isn't news; one whose
+                // NPU doesn't work is.
+                if is_auto && !(candidate == "NPU" && npu_node_present()) {
                     tracing::debug!("{candidate}: {e:#}; trying {next}");
                 } else {
                     tracing::warn!("{candidate}: {e:#}; compiling for {next} instead");

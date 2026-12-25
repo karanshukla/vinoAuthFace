@@ -478,6 +478,8 @@ find_ovfetch() {
 
 # No config yet on a first install: sed fails, and pipefail must not end the script.
 CONF_NPU_DEVICE="$(sed -n 's/^npu_device *= *"\(.*\)"/\1/p' "$CONFIG_DIR/face-auth.toml" 2>/dev/null | head -1 || true)"
+# "auto" (the default) tries the NPU first, so it needs what "NPU" needs.
+npu_wanted() { [[ "${CONF_NPU_DEVICE:-auto}" =~ ^([Aa][Uu][Tt][Oo]|[Nn][Pp][Uu])$ ]]; }
 if OVFETCH_BIN="$(find_ovfetch)"; then
     # Run as the user: resolving and downloading need no privileges. The plan
     # is reused below to install exactly what was checked here.
@@ -487,7 +489,7 @@ if OVFETCH_BIN="$(find_ovfetch)"; then
         # compiler_present is false on a machine with no NPU at all too, where
         # GPU or CPU can still use the OpenVINO build.
         npu_without_compiler() {
-            [ "${CONF_NPU_DEVICE:-NPU}" = "NPU" ] \
+            npu_wanted \
                 && grep -q '"kind": "npu"' <<<"$OVFETCH_DETECT" \
                 && grep -q '"compiler_present": false' <<<"$OVFETCH_PLAN"
         }
@@ -517,7 +519,7 @@ if OVFETCH_BIN="$(find_ovfetch)"; then
             # The prefix detect counted, if any: its compiler (or driver) is what
             # the user's NPU programs load, so face-auth loads the same. Copied
             # for root below; vinoauthface-auth re-roots the list's paths to it.
-            if [ "${CONF_NPU_DEVICE:-NPU}" = "NPU" ]; then
+            if npu_wanted; then
                 NPU_PREFIX_SRC="$(sed -n 's/^ *"npu_prefix": "\(.*\)",\{0,1\}$/\1/p' <<<"$OVFETCH_DETECT" | head -1)"
             fi
         fi

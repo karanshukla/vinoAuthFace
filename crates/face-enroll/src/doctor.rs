@@ -231,7 +231,11 @@ fn model_and_backend_checks(config: &FaceAuthConfig) -> Vec<Check> {
     #[cfg(not(feature = "npu"))]
     let openvino: Option<std::path::PathBuf> = None;
     out.push(backend_verdict(&config.backend(), &config.npu_device(), cfg!(feature = "npu"), openvino.as_deref()));
-    if cfg!(feature = "npu") && config.backend() == "openvino" && config.npu_device() == "NPU" {
+    let device = config.npu_device();
+    // Under auto, a machine without an NPU has nothing to check.
+    let checks_npu = device.eq_ignore_ascii_case("NPU")
+        || (device.eq_ignore_ascii_case("auto") && face_auth_core::inference::npu_node_present());
+    if cfg!(feature = "npu") && config.backend() == "openvino" && checks_npu {
         out.push(npu_check());
         out.extend(npu_label_checks());
     }
