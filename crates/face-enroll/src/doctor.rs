@@ -14,7 +14,7 @@ use std::path::Path;
 mod report;
 mod verdicts;
 
-pub use report::{facts, markdown, report};
+pub use report::{facts, markdown, report, report_json};
 use verdicts::*;
 
 /// Kept in step with `PAM_SERVICES` in deploy.sh. deploy.sh hooks only one

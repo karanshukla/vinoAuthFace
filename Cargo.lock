@@ -1523,6 +1523,7 @@ dependencies = [
  "clap_complete",
  "face-auth-core",
  "libc",
+ "serde_json",
  "sha2",
  "tracing",
  "tracing-subscriber",

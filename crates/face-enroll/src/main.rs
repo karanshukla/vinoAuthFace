@@ -41,6 +41,9 @@ enum Command {
         /// Print an anonymized Markdown summary for bug reports
         #[arg(long)]
         report: bool,
+        /// Print the checks as JSON
+        #[arg(long, conflicts_with = "report")]
+        json: bool,
     },
     #[command(hide = true, about = "Print a shell completion script and exit")]
     Completions {
@@ -93,11 +96,14 @@ fn main() -> anyhow::Result<()> {
             clap_complete::generate(shell, &mut Cli::command(), "vinoauthface", &mut std::io::stdout());
             Ok(())
         }
-        Command::Doctor { report } => {
+        Command::Doctor { report, json } => {
             let checks = doctor::run(std::path::Path::new("/etc/pam.d"), std::path::Path::new("/etc"));
             if report {
                 print!("{}", doctor::markdown(&doctor::facts(), &checks));
                 return Ok(());
+            }
+            if json {
+                std::process::exit(doctor::report_json(&checks));
             }
             std::process::exit(doctor::report(&checks));
         }
@@ -260,6 +266,12 @@ fn check_device(device: &str, system: Option<&str>, is_ir: impl Fn(&str) -> bool
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn doctor_json_and_report_conflict() {
+        assert!(Cli::try_parse_from(["vinoauthface", "doctor", "--json"]).is_ok());
+        assert!(Cli::try_parse_from(["vinoauthface", "doctor", "--json", "--report"]).is_err());
+    }
 
     #[test]
     fn root_device_must_be_ir_or_the_system_choice() {
