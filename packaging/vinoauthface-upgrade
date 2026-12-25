@@ -2,6 +2,27 @@
 # Installed from a package: the package manager updates this, not a script that
 # downloads a release. Shipped so the tray's and settings window's Update
 # buttons, and `vinoauthface doctor`'s hint, end in a clear message.
+for arg in "$@"; do
+    case "$arg" in
+        -h|--help)
+            cat <<'EOF'
+Usage: vinoauthface-upgrade [--uninstall] [--help]
+
+vinoAuthFace was installed from a package, so your package manager updates and
+removes it. This command only says how.
+EOF
+            exit 0 ;;
+    esac
+done
+for arg in "$@"; do
+    if [ "$arg" = --uninstall ]; then
+        echo "vinoauthface was installed from a package. Remove it with your package manager:" >&2
+        echo "  sudo apt remove vinoauthface    (Debian, Ubuntu)" >&2
+        echo "  sudo dnf remove vinoauthface    (Fedora)" >&2
+        echo "Face templates stay in /var/lib/face-auth; delete that directory to remove them." >&2
+        exit 1
+    fi
+done
 echo "vinoauthface was installed from a package. Update it with your package manager:" >&2
 echo "  sudo apt update && sudo apt upgrade vinoauthface    (Debian, Ubuntu)" >&2
 echo "  sudo dnf upgrade vinoauthface                       (Fedora)" >&2
