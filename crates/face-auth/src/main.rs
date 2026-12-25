@@ -274,7 +274,7 @@ fn run_verify(name: &str) -> ! {
     let interval = config.scan_interval_ms();
     let (mut auth, prepared) = or_exit(FaceAuth::new_for_scan(config, &info.name, |_| {}), "init error: ");
     if let Some(why) = face_auth_core::inference::device_fallback() {
-        eprintln!("scanning on the CPU, slower: {why}");
+        eprintln!("scanning on the {}, slower: {why}", scan_device());
     }
     match auth.authenticate_prepared(&info.name, prepared, window, interval) {
         Ok(true) => {
@@ -290,6 +290,10 @@ fn run_verify(name: &str) -> ! {
             std::process::exit(2);
         }
     }
+}
+
+fn scan_device() -> &'static str {
+    face_auth_core::inference::selected_device().unwrap_or("CPU")
 }
 
 /// Compile both models as root so the NPU cache is filled before the first
@@ -319,7 +323,7 @@ fn run_warm_cache() -> ! {
         eprintln!("cannot compile the models for {device}: {e}");
         std::process::exit(1);
     }
-    println!("compiled both models for {device} in {:.1?}", t.elapsed());
+    println!("compiled both models for {} in {:.1?}", scan_device(), t.elapsed());
     std::process::exit(0);
 }
 
@@ -487,7 +491,7 @@ fn main() {
         Err(e) => fail_setup(&format!("init error: {e}")),
     };
     if let Some(why) = face_auth_core::inference::device_fallback() {
-        audit(libc::LOG_WARNING, &format!("scanning on the CPU, slower: {why}"));
+        audit(libc::LOG_WARNING, &format!("scanning on the {}, slower: {why}", scan_device()));
     }
 
     tracing::debug!(

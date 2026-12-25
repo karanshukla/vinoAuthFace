@@ -529,15 +529,27 @@ impl SettingsWindow {
                 &[("tract", "Tract (CPU)"), ("openvino", "OpenVINO")],
             );
             if backend == "openvino" {
+                let device = match c.npu_device().to_ascii_uppercase().as_str() {
+                    "AUTO" => "auto",
+                    "NPU" => "NPU",
+                    "GPU" => "GPU",
+                    "CPU" => "CPU",
+                    _ => "",
+                };
                 self.choice(
                     ui,
                     keys::NPU_DEVICE,
-                    "OpenVINO device",
-                    "",
+                    "Device",
+                    "Auto picks the best available hardware (NPU, then GPU, then CPU).",
                     Tone::Neutral,
-                    &c.npu_device(),
-                    "NPU",
-                    &[("NPU", "NPU"), ("GPU", "GPU"), ("CPU", "CPU")],
+                    device,
+                    "auto",
+                    &[
+                        ("auto", "Auto"),
+                        ("NPU", "NPU"),
+                        ("GPU", "GPU"),
+                        ("CPU", "CPU"),
+                    ],
                 );
             }
         });

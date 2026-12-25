@@ -42,38 +42,107 @@ impl std::fmt::Display for OpenVinoMissing {
 
 impl std::error::Error for OpenVinoMissing {}
 
-/// Set, with the reason, once this process has given up on the configured
-/// OpenVINO device and compiled for the CPU instead.
-static DEVICE_FALLBACK: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-
-/// Why the models run on the CPU rather than the configured device, if they do.
-pub fn device_fallback() -> Option<&'static str> {
-    DEVICE_FALLBACK.get().map(String::as_str)
+/// Process-local OpenVINO device cache: remembers the winning device so the
+/// second model skips failed devices, and records why an explicit device fell
+/// back.
+#[derive(Default)]
+pub(crate) struct DeviceCache {
+    selected: std::sync::OnceLock<String>,
+    fallback: std::sync::OnceLock<String>,
 }
 
-/// Build with OpenVINO on `device`, or on its CPU plugin when that fails: the
-/// same model on another device only changes speed, and an NPU the greeter
-/// can't open (a stale SELinux label, a driver update) shouldn't take face
-/// unlock with it. Once one model has fallen back, the next goes straight to
-/// the CPU. `OpenVinoMissing` is left to the caller's tract fallback.
-pub(crate) fn openvino_or_cpu<T>(
-    fallback: &std::sync::OnceLock<String>,
-    device: &str,
-    build: impl Fn(&str) -> anyhow::Result<T>,
-) -> anyhow::Result<T> {
-    let first = if fallback.get().is_some() { "CPU" } else { device };
-    match build(first) {
-        Err(e) if !first.eq_ignore_ascii_case("CPU") && !e.is::<OpenVinoMissing>() => {
-            tracing::warn!("{device}: {e:#}; compiling for the CPU instead");
-            let _ = fallback.set(format!("{device}: {e:#}"));
-            build("CPU")
-        }
-        other => other,
+static DEVICE_CACHE: DeviceCache = DeviceCache {
+    selected: std::sync::OnceLock::new(),
+    fallback: std::sync::OnceLock::new(),
+};
+
+/// Why the models fell back from the configured OpenVINO device, if they did.
+pub fn device_fallback() -> Option<&'static str> {
+    DEVICE_CACHE.fallback.get().map(String::as_str)
+}
+
+/// The OpenVINO device the models compiled for, once one has.
+pub fn selected_device() -> Option<&'static str> {
+    DEVICE_CACHE.selected.get().map(String::as_str)
+}
+
+/// Whether the kernel driver has an NPU node, `/dev/accel/accel*`.
+pub fn npu_node_present() -> bool {
+    std::fs::read_dir("/dev/accel")
+        .is_ok_and(|mut dir| dir.any(|e| e.is_ok_and(|e| e.file_name().to_string_lossy().starts_with("accel"))))
+}
+
+/// Ordered OpenVINO device candidates to try for a configured `device`:
+/// - `"auto"` (case-insensitive): `["NPU", "GPU", "CPU"]`
+/// - `"NPU"` (case-insensitive): `["NPU", "GPU", "CPU"]`
+/// - `"GPU"` (case-insensitive): `["GPU", "CPU"]`
+/// - `"CPU"` (case-insensitive): `["CPU"]`
+/// - Other device names (e.g. `"GPU.0"`): `[device, "CPU"]`
+pub(crate) fn candidate_devices(device: &str) -> Vec<String> {
+    if device.eq_ignore_ascii_case("auto") || device.eq_ignore_ascii_case("NPU") {
+        vec!["NPU".to_string(), "GPU".to_string(), "CPU".to_string()]
+    } else if device.eq_ignore_ascii_case("GPU") {
+        vec!["GPU".to_string(), "CPU".to_string()]
+    } else if device.eq_ignore_ascii_case("CPU") {
+        vec!["CPU".to_string()]
+    } else {
+        vec![device.to_string(), "CPU".to_string()]
     }
 }
 
+/// Build with OpenVINO on `device`, falling back along `NPU -> GPU -> CPU`
+/// when a device fails to compile: the same model on another device only
+/// changes speed, and an NPU the greeter can't open (a stale SELinux label, a
+/// driver update) shouldn't take face unlock with it. Once one model picks a
+/// working device, the next starts there without re-failing on earlier devices.
+/// `OpenVinoMissing` is left to the caller's tract fallback.
+pub(crate) fn openvino_or_cpu<T>(
+    cache: &DeviceCache,
+    device: &str,
+    build: impl Fn(&str) -> anyhow::Result<T>,
+) -> anyhow::Result<T> {
+    let candidates = candidate_devices(device);
+    let start = cache
+        .selected
+        .get()
+        .and_then(|latched| candidates.iter().position(|c| c.eq_ignore_ascii_case(latched)))
+        .unwrap_or(0);
+    let is_auto = device.eq_ignore_ascii_case("auto");
+    let mut first_err: Option<anyhow::Error> = None;
+
+    for (offset, candidate) in candidates[start..].iter().enumerate() {
+        let is_last = start + offset + 1 == candidates.len();
+        match build(candidate) {
+            Ok(val) => {
+                let _ = cache.selected.set(candidate.clone());
+                if !is_auto {
+                    if let Some(err) = first_err {
+                        let _ = cache.fallback.set(format!("{device}: {err:#}"));
+                    }
+                }
+                return Ok(val);
+            }
+            Err(e) if e.is::<OpenVinoMissing>() || is_last => return Err(e),
+            Err(e) => {
+                let next = &candidates[start + offset + 1];
+                // Under auto a machine without an NPU isn't news; one whose
+                // NPU doesn't work is.
+                if is_auto && !(candidate == "NPU" && npu_node_present()) {
+                    tracing::debug!("{candidate}: {e:#}; trying {next}");
+                } else {
+                    tracing::warn!("{candidate}: {e:#}; compiling for {next} instead");
+                }
+                if first_err.is_none() {
+                    first_err = Some(e);
+                }
+            }
+        }
+    }
+    unreachable!("candidate_devices is always non-empty")
+}
+
 pub(crate) fn openvino_or_cpu_here<T>(device: &str, build: impl Fn(&str) -> anyhow::Result<T>) -> anyhow::Result<T> {
-    openvino_or_cpu(&DEVICE_FALLBACK, device, build)
+    openvino_or_cpu(&DEVICE_CACHE, device, build)
 }
 
 /// The `libopenvino_c` to load from `dir`: the unversioned name if the
@@ -243,7 +312,7 @@ pub enum FaceEncoder {
 
 impl FaceEncoder {
     /// `backend` is "tract" (pure-Rust CPU) or "openvino", which needs a build
-    /// with the `npu` feature and runs on `device` ("NPU", "GPU" or "CPU").
+    /// with the `npu` feature and runs on `device` ("auto", "NPU", "GPU" or "CPU").
     pub fn new(model_path: &str, backend: &str, device: &str) -> anyhow::Result<Self> {
         // tract's own error for a missing file is opaque.
         if !std::path::Path::new(model_path).exists() {
@@ -333,10 +402,9 @@ impl FaceEncoder {
 
 #[cfg(test)]
 mod tests {
-    use super::{npu_preload_entries, openvino_c_in, openvino_or_cpu, OpenVinoMissing};
+    use super::{candidate_devices, npu_preload_entries, openvino_c_in, openvino_or_cpu, DeviceCache, OpenVinoMissing};
     use std::cell::RefCell;
     use std::path::{Path, PathBuf};
-    use std::sync::OnceLock;
 
     /// A build that fails on every device but `works_on`, recording what it was asked for.
     fn build_on<'a>(works_on: &'a str, tried: &'a RefCell<Vec<String>>) -> impl Fn(&str) -> anyhow::Result<String> + 'a {
@@ -347,31 +415,86 @@ mod tests {
     }
 
     #[test]
-    fn a_failing_npu_falls_back_to_the_cpu_and_the_next_model_skips_it() {
-        let fallback = OnceLock::new();
+    fn candidate_device_order_follows_npu_gpu_cpu() {
+        assert_eq!(candidate_devices("auto"), ["NPU", "GPU", "CPU"]);
+        assert_eq!(candidate_devices("AUTO"), ["NPU", "GPU", "CPU"]);
+        assert_eq!(candidate_devices("NPU"), ["NPU", "GPU", "CPU"]);
+        assert_eq!(candidate_devices("npu"), ["NPU", "GPU", "CPU"]);
+        assert_eq!(candidate_devices("GPU"), ["GPU", "CPU"]);
+        assert_eq!(candidate_devices("gpu"), ["GPU", "CPU"]);
+        assert_eq!(candidate_devices("GPU.1"), ["GPU.1", "CPU"]);
+        assert_eq!(candidate_devices("CPU"), ["CPU"]);
+        assert_eq!(candidate_devices("cpu"), ["CPU"]);
+    }
+
+    #[test]
+    fn auto_picks_best_available_and_latches_for_next_model() {
+        let cache = DeviceCache::default();
         let tried = RefCell::new(Vec::new());
-        assert_eq!(openvino_or_cpu(&fallback, "NPU", build_on("CPU", &tried)).unwrap(), "CPU");
-        assert_eq!(openvino_or_cpu(&fallback, "NPU", build_on("CPU", &tried)).unwrap(), "CPU");
-        assert_eq!(*tried.borrow(), ["NPU", "CPU", "CPU"]);
-        assert!(fallback.get().unwrap().contains("cannot open NPU"));
+        assert_eq!(openvino_or_cpu(&cache, "auto", build_on("GPU", &tried)).unwrap(), "GPU");
+        assert_eq!(openvino_or_cpu(&cache, "auto", build_on("GPU", &tried)).unwrap(), "GPU");
+        assert_eq!(*tried.borrow(), ["NPU", "GPU", "GPU"]);
+        assert!(cache.fallback.get().is_none(), "auto selection is not a fallback warning");
+
+        let cache = DeviceCache::default();
+        let tried = RefCell::new(Vec::new());
+        assert_eq!(openvino_or_cpu(&cache, "auto", build_on("NPU", &tried)).unwrap(), "NPU");
+        assert_eq!(openvino_or_cpu(&cache, "auto", build_on("NPU", &tried)).unwrap(), "NPU");
+        assert_eq!(*tried.borrow(), ["NPU", "NPU"]);
+        assert!(cache.fallback.get().is_none());
+
+        let cache = DeviceCache::default();
+        let tried = RefCell::new(Vec::new());
+        assert_eq!(openvino_or_cpu(&cache, "auto", build_on("CPU", &tried)).unwrap(), "CPU");
+        assert_eq!(openvino_or_cpu(&cache, "auto", build_on("CPU", &tried)).unwrap(), "CPU");
+        assert_eq!(*tried.borrow(), ["NPU", "GPU", "CPU", "CPU"]);
+        assert!(cache.fallback.get().is_none());
+    }
+
+    #[test]
+    fn a_failing_npu_tries_gpu_then_cpu_and_latches_winner() {
+        let cache = DeviceCache::default();
+        let tried = RefCell::new(Vec::new());
+        assert_eq!(openvino_or_cpu(&cache, "NPU", build_on("GPU", &tried)).unwrap(), "GPU");
+        assert_eq!(openvino_or_cpu(&cache, "NPU", build_on("GPU", &tried)).unwrap(), "GPU");
+        assert_eq!(*tried.borrow(), ["NPU", "GPU", "GPU"]);
+        assert!(cache.fallback.get().unwrap().contains("cannot open NPU"));
+
+        let cache = DeviceCache::default();
+        let tried = RefCell::new(Vec::new());
+        assert_eq!(openvino_or_cpu(&cache, "NPU", build_on("CPU", &tried)).unwrap(), "CPU");
+        assert_eq!(openvino_or_cpu(&cache, "NPU", build_on("CPU", &tried)).unwrap(), "CPU");
+        assert_eq!(*tried.borrow(), ["NPU", "GPU", "CPU", "CPU"]);
+        assert!(cache.fallback.get().unwrap().contains("cannot open NPU"));
+    }
+
+    #[test]
+    fn a_failing_gpu_falls_back_to_cpu_and_latches() {
+        let cache = DeviceCache::default();
+        let tried = RefCell::new(Vec::new());
+        assert_eq!(openvino_or_cpu(&cache, "GPU", build_on("CPU", &tried)).unwrap(), "CPU");
+        assert_eq!(openvino_or_cpu(&cache, "GPU", build_on("CPU", &tried)).unwrap(), "CPU");
+        assert_eq!(*tried.borrow(), ["GPU", "CPU", "CPU"]);
+        assert!(cache.fallback.get().unwrap().contains("cannot open GPU"));
     }
 
     #[test]
     fn a_working_npu_or_a_failing_cpu_is_not_retried() {
-        let fallback = OnceLock::new();
+        let cache = DeviceCache::default();
         let tried = RefCell::new(Vec::new());
-        assert_eq!(openvino_or_cpu(&fallback, "NPU", build_on("NPU", &tried)).unwrap(), "NPU");
-        assert!(openvino_or_cpu(&fallback, "CPU", build_on("NPU", &tried)).is_err());
+        assert_eq!(openvino_or_cpu(&cache, "NPU", build_on("NPU", &tried)).unwrap(), "NPU");
+        assert!(openvino_or_cpu(&cache, "CPU", build_on("NPU", &tried)).is_err());
         assert_eq!(*tried.borrow(), ["NPU", "CPU"]);
-        assert!(fallback.get().is_none());
+        assert!(cache.fallback.get().is_none());
     }
 
     #[test]
     fn missing_openvino_is_left_to_the_tract_fallback() {
-        let fallback = OnceLock::new();
-        let err = openvino_or_cpu(&fallback, "NPU", |_| -> anyhow::Result<()> { Err(OpenVinoMissing.into()) });
+        let cache = DeviceCache::default();
+        let err = openvino_or_cpu(&cache, "NPU", |_| -> anyhow::Result<()> { Err(OpenVinoMissing.into()) });
         assert!(err.unwrap_err().is::<OpenVinoMissing>());
-        assert!(fallback.get().is_none());
+        assert!(cache.fallback.get().is_none());
+        assert!(cache.selected.get().is_none());
     }
 
     #[test]

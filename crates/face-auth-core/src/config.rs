@@ -400,6 +400,12 @@ impl FaceAuthConfig {
         if !matches!(self.backend().as_str(), "tract" | "openvino") {
             bail!("backend must be \"tract\" or \"openvino\", not {:?}", self.backend());
         }
+        if !is_valid_openvino_device(&self.npu_device()) {
+            bail!(
+                "npu_device must be \"auto\", \"NPU\", \"GPU\" (or \"GPU.N\") or \"CPU\", not {:?}",
+                self.npu_device()
+            );
+        }
         let m = self.liveness_motion_threshold();
         if !m.is_finite() || !LIVENESS_MOTION_RANGE.contains(&m) {
             bail!("liveness_motion_threshold {} outside 0.0..=1.0", m);
@@ -531,9 +537,10 @@ impl FaceAuthConfig {
         self.backend.clone().unwrap_or_else(|| "tract".to_string())
     }
 
-    /// OpenVINO device when `backend() == "openvino"`: "NPU", "GPU" or "CPU".
+    /// OpenVINO device when `backend() == "openvino"`: "auto" (default; picks
+    /// NPU, then GPU, then CPU), "NPU", "GPU" (or "GPU.N"), or "CPU".
     pub fn npu_device(&self) -> String {
-        self.npu_device.clone().unwrap_or_else(|| "NPU".to_string())
+        self.npu_device.clone().unwrap_or_else(|| "auto".to_string())
     }
 
     /// Minimum fraction of face-patch pixels that must change between a face
@@ -690,6 +697,22 @@ impl FaceAuthConfig {
             max_tarpit_ms: d.max_tarpit_ms,
         }
     }
+}
+
+fn is_valid_openvino_device(device: &str) -> bool {
+    if device.eq_ignore_ascii_case("auto")
+        || device.eq_ignore_ascii_case("NPU")
+        || device.eq_ignore_ascii_case("GPU")
+        || device.eq_ignore_ascii_case("CPU")
+    {
+        return true;
+    }
+    if let Some((prefix, idx)) = device.split_once('.') {
+        return prefix.eq_ignore_ascii_case("GPU")
+            && !idx.is_empty()
+            && idx.bytes().all(|b| b.is_ascii_digit());
+    }
+    false
 }
 
 fn resolve_device(configured: Option<String>, detect: impl FnOnce() -> Option<String>) -> Result<String> {
@@ -1204,6 +1227,19 @@ mod tests {
         assert!(cfg.validate().is_err());
         let cfg = FaceAuthConfig { backend: Some("openvino".to_string()), ..FaceAuthConfig::default() };
         assert!(cfg.validate().is_ok());
+    }
+
+    #[test]
+    fn validate_checks_npu_device_and_defaults_to_auto() {
+        assert_eq!(FaceAuthConfig::default().npu_device(), "auto");
+        for valid in ["auto", "AUTO", "NPU", "npu", "GPU", "gpu", "GPU.0", "GPU.1", "CPU", "cpu"] {
+            let cfg = FaceAuthConfig { npu_device: Some(valid.to_string()), ..FaceAuthConfig::default() };
+            assert!(cfg.validate().is_ok(), "expected {valid:?} to be valid");
+        }
+        for invalid in ["", "cuda", "TPU", "GPU.", "GPU.abc", "NPU.0"] {
+            let cfg = FaceAuthConfig { npu_device: Some(invalid.to_string()), ..FaceAuthConfig::default() };
+            assert!(cfg.validate().is_err(), "expected {invalid:?} to be rejected");
+        }
     }
 
     /// Every key the shipped example sets or documents must parse, through

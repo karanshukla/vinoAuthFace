@@ -102,9 +102,9 @@ sudo ./deploy.sh
 
 ### OpenVINO / NPU backend
 
-The `npu` feature uses OpenVINO (linked against glibc, loading OpenVINO dynamically at runtime) to run inference on an Intel NPU, GPU, or CPU. When `deploy.sh` or `install.sh` detects OpenVINO, it selects the NPU build and sets `backend = "openvino"` in `/etc/face-auth.toml`. Pick the device with `npu_device = "NPU" | "GPU" | "CPU"`.
+The `npu` feature uses OpenVINO (linked against glibc, loading OpenVINO dynamically at runtime) to run inference on an Intel NPU, GPU, or CPU. When `deploy.sh` or `install.sh` detects OpenVINO, it selects the NPU build and sets `backend = "openvino"` in `/etc/face-auth.toml`. Pick the device with `npu_device = "auto" | "NPU" | "GPU" | "CPU"`; `auto`, the default, tries the NPU, then the GPU, then the CPU.
 
-If a model fails to compile on the NPU or GPU, scans fall back to OpenVINO's CPU plugin and log a warning to `journalctl -t vinoauthface-auth`. If OpenVINO cannot be loaded at runtime, inference falls back to `tract`. Run `vinoauthface-auth --openvino-devices` to list devices OpenVINO sees.
+If a model fails to compile on the NPU, scans fall back to the GPU, then the CPU. If the one you picked fails, or `auto` can't use an NPU the machine has, a warning goes to `journalctl -t vinoauthface-auth`. If OpenVINO cannot be loaded at runtime, inference falls back to `tract`. Run `vinoauthface-auth --openvino-devices` to list devices OpenVINO sees.
 
 #### Using ovfetch (recommended)
 
