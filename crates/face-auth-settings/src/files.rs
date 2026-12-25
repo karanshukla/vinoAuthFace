@@ -3,7 +3,7 @@
 
 use crate::keys::{self, Key};
 use face_auth_core::FaceAuthConfig;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub struct ConfigFile {
     pub path: PathBuf,
@@ -93,4 +93,41 @@ impl ConfigFile {
 /// `~/.config/face-auth.toml`, the file the PAM path reads as the user's.
 pub fn user_path() -> PathBuf {
     dirs::config_dir().unwrap_or_else(|| PathBuf::from(".config")).join("face-auth.toml")
+}
+
+/// `~/.config/vinoauthface/window.toml`: how this window looks. Kept out of
+/// face-auth.toml, which the PAM path reads.
+pub fn window_path() -> PathBuf {
+    dirs::config_dir().unwrap_or_else(|| PathBuf::from(".config")).join("vinoauthface/window.toml")
+}
+
+/// What the window takes from the desktop instead of drawing its own; nothing
+/// when the file is missing or broken.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WindowLook {
+    pub system_title_bar: bool,
+    pub system_colors: bool,
+}
+
+const SYSTEM_TITLE_BAR: &str = "system_title_bar";
+const SYSTEM_COLORS: &str = "system_colors";
+
+impl WindowLook {
+    pub fn load(path: &Path) -> Self {
+        let table = std::fs::read_to_string(path)
+            .ok()
+            .and_then(|text| toml::from_str::<toml::Table>(&text).ok())
+            .unwrap_or_default();
+        let on = |key: &str| table.get(key).and_then(toml::Value::as_bool).unwrap_or(false);
+        WindowLook { system_title_bar: on(SYSTEM_TITLE_BAR), system_colors: on(SYSTEM_COLORS) }
+    }
+
+    pub fn save(self, path: &Path) -> Result<(), String> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        let WindowLook { system_title_bar, system_colors } = self;
+        let text = format!("{SYSTEM_TITLE_BAR} = {system_title_bar}\n{SYSTEM_COLORS} = {system_colors}\n");
+        face_auth_core::config_write::write_atomic(path, &text).map_err(|e| format!("{e:#}"))
+    }
 }

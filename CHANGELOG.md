@@ -5,6 +5,8 @@ the pull requests in each one; this file says what changed for you.
 
 ## Unreleased
 
+- **The settings window can use your desktop's title bar.** Turn on System title bar on the Personal page; it's off by default.
+- **It can use your desktop's colors too.** System colors, beside it, takes KDE's whole color scheme, or the accent color on other desktops. Also off by default, and kept readable whatever the scheme.
 - **`sudo`, `su` and polkit skip the face scan while your account is logged in remotely.** The SSH check only looked at parent processes, which a reattached `tmux` or a user service doesn't have. The lock screen is unaffected. `guards.abort_if_ssh = false` turns off both checks.
 - **A scan that can't be recorded for the lockout stops and asks for the password.** It used to carry on uncounted.
 - **Confirm sudo with Enter works.** `pam_exec` detaches the helper from the terminal, so the prompt never appeared and a matching face was always refused.

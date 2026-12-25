@@ -833,8 +833,26 @@ impl SettingsWindow {
         }
         columns(ui, |ui, column| match column {
             Column::Left => self.stricter_for_you(ui, &sys, &mine),
-            Column::Right => self.timing_and_camera_for_you(ui, &sys, &mine),
+            Column::Right => {
+                self.timing_and_camera_for_you(ui, &sys, &mine);
+                self.look_for_you(ui);
+            }
         });
+    }
+
+    fn look_for_you(&mut self, ui: &mut egui::Ui) {
+        let look = &mut self.look;
+        if !vino_ui::window::desktop_group(
+            ui,
+            &mut look.system_title_bar,
+            &mut self.app_title_bar,
+            &mut look.system_colors,
+        ) {
+            return;
+        }
+        if let Err(e) = self.look.save(&self.window_file) {
+            self.notice = Some((Tone::Error, format!("Could not save your settings: {e}")));
+        }
     }
 
     pub(super) fn stricter_for_you(
