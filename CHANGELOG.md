@@ -3,8 +3,10 @@
 Releases are numbered consecutively (v2, v3, ...). GitHub's release pages list
 the pull requests in each one; this file says what changed for you.
 
-## Unreleased
+## [v22] - 2026-12-25
 
+- **Consistent `Auto | NPU | GPU | CPU` device switch and fallback.** `npu_device` now defaults to `auto`, falling back from NPU to GPU to CPU when a device is unavailable.
+- **The app icon matches the size of the other vino apps.**
 - **`vinoauthface-upgrade --uninstall` removes vinoAuthFace,** and `--purge` deletes your face templates too. `vinoauthface-uninstall` still works.
 - **`--help` and `-h` work on `install.sh`, `deploy.sh` and `vinoauthface-upgrade`,** without root or a download.
 - **`vinoauthface doctor --json`** prints the checks for scripts.
