@@ -52,6 +52,9 @@ pub struct Tray {
     pub busy: Option<String>,
     /// A newer release than the one running, from the daily update check.
     pub update: Option<String>,
+    /// A deb or rpm: the package manager updates it, so the menu only links
+    /// to the release.
+    pub packaged: bool,
     /// Idle long enough to tuck the icon away (see `idle.rs`).
     pub hidden: bool,
     /// The idle delay in force, for the Settings menu.
@@ -181,6 +184,7 @@ pub mod fixtures {
             scanning: false,
             busy: None,
             update: None,
+            packaged: false,
             hidden: false,
             idle_minutes: 30,
         }

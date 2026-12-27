@@ -649,9 +649,9 @@ impl FaceAuthConfig {
     }
 
     /// Whether `vinoauthface doctor` and the tray may ask GitHub for the newest
-    /// release. Default on; never consulted by the authentication path.
+    /// release. Default off; never consulted by the authentication path.
     pub fn update_check(&self) -> bool {
-        self.update_check.unwrap_or(true)
+        self.update_check.unwrap_or(false)
     }
 
     /// Minutes with nothing happening before the tray icon hides itself;

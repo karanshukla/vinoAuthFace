@@ -88,10 +88,10 @@ pub const SETTINGS: &[Setting] = &[
     },
     Setting {
         key: "updates",
-        title: "Check for updates",
+        title: "Remind me about updates",
         choices: &[
-            choice("on", "On", "Checks for updates."),
-            choice("off", "Off", "Update checks disabled. Restart the tray to apply."),
+            choice("on", "On", "Checks GitHub once a day."),
+            choice("off", "Off", ""),
         ],
     },
 ];

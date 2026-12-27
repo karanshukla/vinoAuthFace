@@ -19,7 +19,7 @@ mod app {
 }
 
 use app::tray::Tray;
-use face_auth_core::{user, FaceAuthConfig};
+use face_auth_core::{update, user, FaceAuthConfig};
 use face_auth_tray::single_instance;
 use face_auth_tray::status::{Status, SETTINGS_WINDOW};
 use ksni::blocking::TrayMethods;
@@ -74,6 +74,7 @@ fn main() -> anyhow::Result<()> {
         scanning: false,
         busy: None,
         update: None,
+        packaged: update::InstalledFrom::read() == update::InstalledFrom::Package,
         hidden: false,
         idle_minutes: FaceAuthConfig::load().map_or(30, |c| c.tray_idle_minutes()),
     };

@@ -820,10 +820,10 @@ impl SettingsWindow {
                 ui,
                 false,
                 keys::UPDATE_CHECK,
-                "Check for updates",
-                "Checks for new releases. Never runs during unlock.",
+                "Remind me about updates",
+                "Checks GitHub once a day. Never runs during unlock.",
                 c.update_check(),
-                true,
+                false,
             );
         });
     }

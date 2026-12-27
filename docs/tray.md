@@ -31,12 +31,12 @@ Installed by default (skip with `--no-tray` or `FACE_AUTH_TRAY=0`). Starts at lo
 
 ## Menu
 
-- **Update to vN…:** Shown when a newer release exists (`update_check = false` disables checks). Runs `vinoauthface-upgrade` and restarts the tray.
+- **Update to vN…:** Shown when a newer release exists and `update_check = true` (off by default). Runs `vinoauthface-upgrade` and restarts the tray. A deb or rpm install links to the release instead.
 - **Status:** Shows camera, enrolment state, backend, models, and version (`sudo vinoauthface doctor` for full diagnostics).
 - **Enrol face… / Add face scans…:** Runs `enroll` or `improve` for your user.
 - **Test scan:** Runs a live verification scan and shows a notification.
 - **Login screen:** Shown on Plasma Login / SDDM to switch between `off`, `both`, and `face`.
-- **Settings:** Opens the [settings window](settings.md) if installed; otherwise shows a submenu for **Security** (`Convenient`, `Balanced`, `Strict`), **Scan time**, **Confirm sudo with Enter**, **Check for updates**, and **Hide icon when idle** (saved to `~/.config/face-auth.toml` via `tray_idle_minutes`).
+- **Settings:** Opens the [settings window](settings.md) if installed; otherwise shows a submenu for **Security** (`Convenient`, `Balanced`, `Strict`), **Scan time**, **Confirm sudo with Enter**, **Remind me about updates**, and **Hide icon when idle** (saved to `~/.config/face-auth.toml` via `tray_idle_minutes`).
 
 Manual `/etc/face-auth.toml` values that do not match a submenu preset show as `custom`. Options that can break login or weaken security (disabling liveness, camera pinning, model paths, `lockout.*`, `seal_embeddings`) stay out of the tray submenu.
 
