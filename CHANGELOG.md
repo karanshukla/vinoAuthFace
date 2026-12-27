@@ -9,6 +9,7 @@ the pull requests in each one; this file says what changed for you.
 - **A build from source is never offered a release,** even one built from a release tag.
 - **A deb or rpm install no longer gets an update button that can't work.** It links to the release, and your package manager does the update.
 - **About shows what changed in the new release.**
+- **Another program on your computer can no longer cut the tray off from D-Bus** with a malformed message ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724)).
 
 ## [v22] - 2026-12-25
 

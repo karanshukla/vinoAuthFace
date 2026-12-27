@@ -8,11 +8,15 @@ yanked = "deny"
 ignore = [
     # zbus_names, zvariant, zvariant_derive: merged into zbus 6.0.0, so the
     # standalone crates are flagged unmaintained. Only reached through
-    # ksni 0.3 -> zbus 5 in the tray, never linked into face-auth (the PAM
-    # binary). No safe upgrade until ksni moves to zbus 6.
-    { id = "RUSTSEC-2026-0370", reason = "zvariant: tray-only via ksni/zbus 5, no safe upgrade" },
-    { id = "RUSTSEC-2026-0371", reason = "zbus_names: tray-only via ksni/zbus 5, no safe upgrade" },
-    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: tray-only via ksni/zbus 5, no safe upgrade" },
+    # eframe's accesskit_unix -> zbus 5 in the settings window, never linked into
+    # face-auth (the PAM binary). No safe upgrade until accesskit_unix moves.
+    { id = "RUSTSEC-2026-0370", reason = "zvariant: settings window only, via eframe's accesskit_unix" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names: settings window only, via eframe's accesskit_unix" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: settings window only, via eframe's accesskit_unix" },
+    # Fixed in zbus 6.9 only, and accesskit_unix 0.24 still needs zbus 5: a local
+    # peer can cut the window's accessibility connection off from the bus. Our own
+    # D-Bus code is on 6.9. Remove once accesskit_unix moves (checked 2026-12-27).
+    { id = "RUSTSEC-2026-0724", reason = "no fixed zbus 5; pulled in by eframe's accesskit_unix" },
 ]
 
 [licenses]
