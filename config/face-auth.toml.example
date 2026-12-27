@@ -242,12 +242,12 @@ scan_interval_ms = 0
 # closer"). A user's own config may only raise it.
 # min_face_size_ratio = 0.0
 
-# Update check (default true). `vinoauthface doctor` and the tray icon ask
+# Update reminders (default false). `vinoauthface doctor` and the tray icon ask
 # GitHub's public releases API (through curl) whether a newer release exists,
 # and say so. One anonymous request, which reveals only your IP address to
-# GitHub; the tray asks once a day. Never part of authentication. Dev builds
-# (VINOAUTHFACE_VERSION unset) never check. System policy only.
-# update_check = true
+# GitHub; the tray asks once a day. Never part of authentication. Builds
+# from source never check. System policy only.
+# update_check = false
 
 # Tray icon idle delay, in minutes (default 30). After this long with no scan,
 # action or status change, the tray icon reports itself Passive and Plasma

@@ -3,6 +3,13 @@
 Releases are numbered consecutively (v2, v3, ...). GitHub's release pages list
 the pull requests in each one; this file says what changed for you.
 
+## [Unreleased]
+
+- **Update reminders are off until you turn them on.** The tray used to check GitHub every day by default. Turn on Remind me about updates in Settings, or set `update_check = true`; if you already set it, nothing changes. There's one notification per release, and installing still asks for your password.
+- **A build from source is never offered a release,** even one built from a release tag.
+- **A deb or rpm install no longer gets an update button that can't work.** It links to the release, and your package manager does the update.
+- **About shows what changed in the new release.**
+
 ## [v22] - 2026-12-25
 
 - **Consistent `Auto | NPU | GPU | CPU` device switch and fallback.** `npu_device` now defaults to `auto`, falling back from NPU to GPU to CPU when a device is unavailable.

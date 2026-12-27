@@ -66,7 +66,7 @@ spec() {
                   CHOICES="off=0 1s=1000 2s=2000 5s=5000" ;;
         confirm)  TOML="guards.require_confirmation_elevation"; FLAT="require_confirmation_elevation"; DEFAULT=off
                   CHOICES="off=false on=true" ;;
-        updates)  TOML="update_check"; DEFAULT=on
+        updates)  TOML="update_check"; DEFAULT=off
                   CHOICES="on=true off=false" ;;
         *) return 1 ;;
     esac

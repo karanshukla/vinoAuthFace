@@ -176,7 +176,7 @@ Remove the module with `sudo semodule -r face_auth`.
 
 ## Updating
 
-`vinoauthface doctor` and the tray icon check GitHub Releases for newer versions (set `update_check = false` in `/etc/face-auth.toml` to disable). Local `dev` builds skip update checks.
+Set `update_check = true` in `/etc/face-auth.toml`, or turn on **Remind me about updates** in Settings, and the tray icon checks GitHub Releases once a day and `vinoauthface doctor` checks when you run it. It's off by default. Nothing installs by itself, and a build from source is never offered a release.
 
 ```bash
 sudo vinoauthface-upgrade          # latest release (alias: vinoauthface-update)

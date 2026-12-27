@@ -215,10 +215,12 @@ fn pam_checks(pam_dir: &Path) -> Vec<Check> {
 
 fn update_check(config: &FaceAuthConfig) -> Check {
     if !config.update_check() {
-        return check(Status::Info, "update", "check disabled (update_check = false)");
+        return check(Status::Info, "update", "not checked; `update_check = true` turns it on");
     }
-    let latest = update::release_number(crate::VERSION).and_then(|_| update::fetch_latest_tag());
-    update_verdict(crate::VERSION, latest.as_deref())
+    let from = update::InstalledFrom::read();
+    let current = from.version(crate::VERSION);
+    let latest = update::release_number(current).and_then(|_| update::fetch_latest_tag());
+    update_verdict(current, latest.as_deref(), from)
 }
 
 fn model_and_backend_checks(config: &FaceAuthConfig) -> Vec<Check> {

@@ -1,10 +1,11 @@
 //! What each check concludes from what was gathered. Pure: strings and numbers in, a `Check` out.
 
 use super::{check, Check, Status};
+use face_auth_core::update::InstalledFrom;
 use face_auth_core::{cameras, update};
 
 /// Verdict for the update check. `latest` is `None` when the fetch failed.
-pub fn update_verdict(current: &str, latest: Option<&str>) -> Check {
+pub fn update_verdict(current: &str, latest: Option<&str>, from: InstalledFrom) -> Check {
     let name = "update";
     if update::release_number(current).is_none() {
         return check(Status::Info, name, format!("{current} is not a release build; not checked"));
@@ -15,7 +16,11 @@ pub fn update_verdict(current: &str, latest: Option<&str>) -> Check {
             Status::Info,
             name,
             format!(
-                "{l} is available (installed {current}). Update: `sudo vinoauthface-upgrade`; notes at {}",
+                "{l} is available (installed {current}). Update {}; notes at {}",
+                match from {
+                    InstalledFrom::Package => "with your package manager",
+                    _ => "with `sudo vinoauthface-upgrade`",
+                },
                 update::RELEASES_URL
             ),
         ),
@@ -315,12 +320,14 @@ mod tests {
 
     #[test]
     fn update_verdicts() {
-        assert_eq!(update_verdict("v2", Some("v3")).status, Status::Info);
-        assert!(update_verdict("v2", Some("v3")).detail.contains("v3 is available"));
-        assert_eq!(update_verdict("v3", Some("v3")).status, Status::Ok);
-        assert_eq!(update_verdict("v3", Some("v2")).status, Status::Ok);
-        assert!(update_verdict("v2", None).detail.contains("could not reach"));
-        assert!(update_verdict("dev", Some("v9")).detail.contains("not a release build"));
+        let packaged = update_verdict("v2", Some("v3"), InstalledFrom::Package);
+        assert!(packaged.detail.contains("package manager"));
+        assert_eq!(update_verdict("v2", Some("v3"), InstalledFrom::Release).status, Status::Info);
+        assert!(update_verdict("v2", Some("v3"), InstalledFrom::Release).detail.contains("v3 is available"));
+        assert_eq!(update_verdict("v3", Some("v3"), InstalledFrom::Release).status, Status::Ok);
+        assert_eq!(update_verdict("v3", Some("v2"), InstalledFrom::Release).status, Status::Ok);
+        assert!(update_verdict("v2", None, InstalledFrom::Release).detail.contains("could not reach"));
+        assert!(update_verdict("dev", Some("v9"), InstalledFrom::Release).detail.contains("not a release build"));
     }
 
     #[test]

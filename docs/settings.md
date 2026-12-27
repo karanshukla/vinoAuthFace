@@ -30,7 +30,7 @@ Requires the tray's root helper and links against glibc for Wayland/OpenGL. Inst
 | **Personal** | `~/.config/face-auth.toml`: stricter thresholds, scan timing, IR camera override, `tray_idle_minutes` |
 | **About** | Installed version, manual update check, and links |
 
-On **About**, nothing checks the network until you click **Check for updates** (hidden if `update_check = false`).
+On **About**, nothing checks the network until you click **Check for updates**. For a reminder once a day, turn on **Remind me about updates** on the **Security** page (`update_check = true`; off by default). Installing always asks for your password.
 
 ## Saving
 

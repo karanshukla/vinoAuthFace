@@ -3,7 +3,7 @@
 //! Never in the authentication path. One anonymous GET to GitHub's releases
 //! API through `curl` (already needed by deploy.sh, and it keeps an HTTP/TLS
 //! stack out of these static binaries). Any failure means "don't know", never
-//! an error. `update_check = false` turns it off.
+//! an error. `update_check = true` turns it on.
 
 use std::process::{Command, Stdio};
 
@@ -13,6 +13,42 @@ pub const CURRENT: &str = match option_env!("VINOAUTHFACE_VERSION") {
     Some(v) => v,
     None => "dev",
 };
+
+/// How this copy was installed, as deploy.sh, update.sh and the packages
+/// record it in `installed-from`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstalledFrom {
+    /// Built in a git checkout, whatever tag that was on.
+    Source,
+    Release,
+    /// A deb or rpm: the package manager's to update.
+    Package,
+}
+
+impl InstalledFrom {
+    pub fn read() -> Self {
+        let path = format!("{}/installed-from", crate::paths::SHARE_DIR);
+        Self::parse(&std::fs::read_to_string(path).unwrap_or_default())
+    }
+
+    /// Installs from before the file are releases, or `dev` by their stamp.
+    fn parse(text: &str) -> Self {
+        match text.trim() {
+            "source" => InstalledFrom::Source,
+            "package" => InstalledFrom::Package,
+            _ => InstalledFrom::Release,
+        }
+    }
+
+    /// `stamp`, unless this is a source build: a checkout on a tag is stamped
+    /// like that release, and an update would replace it with the release.
+    pub fn version(self, stamp: &'static str) -> &'static str {
+        match self {
+            InstalledFrom::Source => "dev",
+            InstalledFrom::Release | InstalledFrom::Package => stamp,
+        }
+    }
+}
 
 const API_URL: &str = "https://api.github.com/repos/karanshukla/vinoAuthFace/releases?per_page=1";
 pub const RELEASES_URL: &str = "https://github.com/karanshukla/vinoAuthFace/releases";
@@ -65,15 +101,17 @@ pub fn fetch_latest_tag() -> Option<String> {
     latest_tag(&String::from_utf8_lossy(&out.stdout))
 }
 
-/// The newer release to offer, if the check is possible and one exists.
-pub fn newer_release(current: &str) -> Option<String> {
-    release_number(current)?;
-    fetch_latest_tag().filter(|latest| is_newer(current, latest))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_source_build_is_dev_even_on_a_release_tag() {
+        assert_eq!(InstalledFrom::parse("source\n").version("v22"), "dev");
+        assert_eq!(InstalledFrom::parse("release\n").version("v22"), "v22");
+        assert_eq!(InstalledFrom::parse("package\n").version("v22"), "v22");
+        assert_eq!(InstalledFrom::parse("").version("v22"), "v22");
+    }
 
     #[test]
     fn release_numbers() {

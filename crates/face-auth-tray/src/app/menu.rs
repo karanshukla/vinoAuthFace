@@ -2,6 +2,7 @@
 
 use super::tray::{Action, Msg, Tray};
 use super::DOCS;
+use face_auth_core::update::RELEASES_URL;
 use face_auth_tray::helper::{Setting, SETTINGS};
 use face_auth_tray::idle;
 use face_auth_tray::status::{LoginMode, Status, SETTINGS_WINDOW};
@@ -17,9 +18,14 @@ pub fn build(tray: &Tray) -> Vec<MenuItem<Tray>> {
         let enrolled = s.enrolled == Some(true);
         let mut menu = Vec::new();
         if let Some(tag) = &tray.update {
-            menu.push(item(&format!("Update to {tag}…"), MenuIcon::Update.name(), idle, |t| {
-                t.run(Action::Upgrade)
-            }));
+            menu.push(if tray.packaged {
+                item(&format!("{tag} is available"), MenuIcon::Update.name(), true, |_| open(RELEASES_URL))
+            } else {
+                item(&format!("Update to {tag}…"), MenuIcon::Update.name(), idle, |t| t.run(Action::Upgrade))
+            });
+            if !tray.packaged {
+                menu.push(item("What's new", MenuIcon::Info.name(), true, |_| open(RELEASES_URL)));
+            }
             menu.push(MenuItem::Separator);
         }
 
@@ -90,13 +96,17 @@ pub fn build(tray: &Tray) -> Vec<MenuItem<Tray>> {
 
         menu.push(MenuItem::Separator);
         menu.push(item("Open documentation", MenuIcon::Help.name(), true, |_| {
-            let _ = Command::new("xdg-open").arg(DOCS).stdin(Stdio::null()).spawn();
+            open(DOCS)
         }));
         menu.push(item("Quit", MenuIcon::Quit.name(), true, |t| {
             let _ = t.tx.send(Msg::Quit);
         }));
         escape_underscores(&mut menu);
         menu
+}
+
+fn open(url: &str) {
+    let _ = Command::new("xdg-open").arg(url).stdin(Stdio::null()).spawn();
 }
 
 pub fn open_settings_window() {
@@ -414,6 +424,17 @@ mod tests {
                 _ => {}
             }
         }
+    }
+
+    #[test]
+    fn a_package_is_left_to_its_package_manager() {
+        let mut t = tray(status(Some("/dev/video2"), Some(true)));
+        t.update = Some("v99".into());
+        assert!(labels(&t).iter().any(|l| l == "Update to v99…"));
+        t.packaged = true;
+        let labels = labels(&t);
+        assert!(labels.iter().any(|l| l == "v99 is available"));
+        assert!(!labels.iter().any(|l| l.starts_with("Update to")), "{labels:?}");
     }
 
     #[test]

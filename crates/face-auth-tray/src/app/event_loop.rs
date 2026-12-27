@@ -5,7 +5,8 @@ use super::notifier::Notifier;
 use super::tray::{After, Msg, Tray};
 use super::TRAY;
 use face_auth_core::installed::{enrolled, FACE_AUTH};
-use face_auth_core::{update, FaceAuthConfig};
+use face_auth_core::update::{InstalledFrom, CURRENT};
+use face_auth_core::FaceAuthConfig;
 use face_auth_tray::exec_watch::{self, Event};
 use face_auth_tray::idle::{self, Idle};
 use face_auth_tray::scanning::{self, Pace};
@@ -16,12 +17,14 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
+use vino_ui::update::Daily;
 
 /// How often enrolment is re-read, to catch a `sudo vinoauthface enroll` run by hand.
 const STATUS_POLL: Duration = Duration::from_secs(30);
 /// First update check, after login's own network and tray startup settle.
 const UPDATE_FIRST_CHECK: Duration = Duration::from_secs(60);
-const UPDATE_CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
+/// `Daily` asks GitHub once a day; hourly catches a laptop that slept.
+const UPDATE_CHECK_EVERY: Duration = Duration::from_secs(60 * 60);
 
 /// Without inotify the thread ends and the loop goes on polling.
 fn watch_for_scans(tx: Sender<Msg>) {
@@ -39,6 +42,12 @@ fn watch_for_scans(tx: Sender<Msg>) {
     });
 }
 
+/// Shared with the settings window: one check a day between them, and one
+/// notification per release across restarts.
+fn daily() -> Daily {
+    Daily::new(vino_ui::App::AuthFace)
+}
+
 pub fn event_loop(handle: Handle<Tray>, rx: Receiver<Msg>, tx: Sender<Msg>, user: String) {
     let proc_root = Path::new("/proc");
     let mut last_status = Instant::now();
@@ -46,7 +55,6 @@ pub fn event_loop(handle: Handle<Tray>, rx: Receiver<Msg>, tx: Sender<Msg>, user
     let mut pace = Pace::default();
     watch_for_scans(tx.clone());
     let mut next_update_check = Instant::now() + UPDATE_FIRST_CHECK;
-    let mut notified_update: Option<String> = None;
     let minutes = handle.update(|t| t.idle_minutes).unwrap_or(30);
     let mut idle = Idle::new(minutes, idle::boottime());
     let mut hidden = false;
@@ -81,16 +89,13 @@ pub fn event_loop(handle: Handle<Tray>, rx: Receiver<Msg>, tx: Sender<Msg>, user
                 }
             }
             Ok(Msg::Update(latest)) => {
-                if latest.is_some() && latest != notified_update {
+                if let Some(tag) = latest.as_ref().filter(|tag| daily().first_notice(tag)) {
                     idle.touch(idle::boottime());
-                    if let Some(tag) = &latest {
-                        Notifier::new().send(
-                            0,
-                            "vinoAuthFace update available",
-                            &format!("Version {tag} is available (installed: {}).", update::CURRENT),
-                        );
-                    }
-                    notified_update = latest.clone();
+                    Notifier::new().send(
+                        0,
+                        "vinoAuthFace update available",
+                        &format!("Version {tag} is available (installed: {CURRENT})."),
+                    );
                 }
                 handle.update(|t| t.update = latest);
             }
@@ -119,14 +124,13 @@ pub fn event_loop(handle: Handle<Tray>, rx: Receiver<Msg>, tx: Sender<Msg>, user
         // also paces the scan icon.
         if Instant::now() >= next_update_check {
             next_update_check = Instant::now() + UPDATE_CHECK_EVERY;
-            if update::release_number(update::CURRENT).is_some()
-                && FaceAuthConfig::load().map_or(true, |c| c.update_check())
-            {
-                let tx = tx.clone();
-                std::thread::spawn(move || {
-                    let _ = tx.send(Msg::Update(update::newer_release(update::CURRENT)));
-                });
-            }
+            let remind = FaceAuthConfig::load().is_ok_and(|c| c.update_check());
+            let tx = tx.clone();
+            std::thread::spawn(move || {
+                let current = InstalledFrom::read().version(CURRENT);
+                let latest = remind.then(|| daily().look(vino_ui::App::AuthFace, current));
+                let _ = tx.send(Msg::Update(latest.flatten()));
+            });
         }
 
         let now = scanning::face_auth_running(proc_root);
