@@ -6,7 +6,7 @@ use face_auth_core::update::RELEASES_URL;
 use face_auth_tray::helper::{Setting, SETTINGS};
 use face_auth_tray::idle;
 use face_auth_tray::status::{LoginMode, Status, SETTINGS_WINDOW};
-use ksni::menu::{CheckmarkItem, RadioGroup, RadioItem, StandardItem, SubMenu};
+use ksni::menu::{CheckmarkItem, RadioGroup, RadioItem, StandardItem, Submenu};
 use ksni::MenuItem;
 use std::process::{Command, Stdio};
 use vino_ui::tray::MenuIcon;
@@ -33,7 +33,7 @@ pub fn build(tray: &Tray) -> Vec<MenuItem<Tray>> {
         // (pinned by `tests::the_status_entry_says_what_the_tooltip_says`).
         let plain = s.ready() && tray.busy.is_none() && !tray.scanning;
         menu.push(
-            SubMenu {
+            Submenu {
                 label: if plain { "Status".into() } else { format!("Status: {}", tray.summary()) },
                 icon_name: if s.ready() { MenuIcon::Info } else { MenuIcon::Warning }.name().into(),
                 submenu: s.lines().into_iter().map(info).collect(),
@@ -56,12 +56,12 @@ pub fn build(tray: &Tray) -> Vec<MenuItem<Tray>> {
 
         if let Some(mode) = s.login {
             menu.push(
-                SubMenu {
+                Submenu {
                     label: format!("Login screen: {}", mode.label()),
                     icon_name: MenuIcon::Users.name().into(),
                     submenu: vec![RadioGroup {
                         selected: LoginMode::ALL.iter().position(|m| *m == mode).unwrap_or(0),
-                        select: Box::new(move |t: &mut Tray, i| {
+                        select: Box::new(move |t: &mut Tray, i, _| {
                             if LoginMode::ALL[i] != mode {
                                 t.run(Action::Login(LoginMode::ALL[i]))
                             }
@@ -84,7 +84,7 @@ pub fn build(tray: &Tray) -> Vec<MenuItem<Tray>> {
             }));
         } else {
             menu.push(
-                SubMenu {
+                Submenu {
                     label: "Settings".into(),
                     icon_name: MenuIcon::Settings.name().into(),
                     submenu: settings_menu(s, idle, tray.idle_minutes),
@@ -124,7 +124,7 @@ fn item(label: &str, icon: &str, enabled: bool, activate: impl Fn(&mut Tray) + S
         label: label.into(),
         icon_name: icon.into(),
         enabled,
-        activate: Box::new(move |t: &mut Tray| {
+        activate: Box::new(move |t: &mut Tray, _| {
             let _ = t.tx.send(Msg::Touch);
             activate(t)
         }),
@@ -143,7 +143,7 @@ fn escape_underscores(items: &mut [MenuItem<Tray>]) {
         match item {
             MenuItem::Standard(i) => escape(&mut i.label),
             MenuItem::Checkmark(i) => escape(&mut i.label),
-            MenuItem::SubMenu(m) => {
+            MenuItem::Submenu(m) => {
                 escape(&mut m.label);
                 escape_underscores(&mut m.submenu);
             }
@@ -188,7 +188,7 @@ fn idle_radio(minutes: u64) -> [MenuItem<Tray>; 2] {
         info(heading),
         RadioGroup {
             selected: selected.unwrap_or(usize::MAX),
-            select: Box::new(move |t: &mut Tray, i| {
+            select: Box::new(move |t: &mut Tray, i, _| {
                 let _ = t.tx.send(Msg::IdleMinutes(idle::CHOICES[i].0));
             }),
             options: idle::CHOICES.iter().map(|(_, label)| RadioItem { label: (*label).into(), ..Default::default() }).collect(),
@@ -230,7 +230,7 @@ fn setting_toggle(setting: &'static Setting, status: &Status, idle: bool) -> Opt
             label,
             enabled: idle,
             checked,
-            activate: Box::new(move |t: &mut Tray| t.run(Action::Set(setting, if checked { off } else { on }))),
+            activate: Box::new(move |t: &mut Tray, _| t.run(Action::Set(setting, if checked { off } else { on }))),
             ..Default::default()
         }
         .into(),
@@ -245,7 +245,7 @@ fn setting_radio(setting: &'static Setting, status: &Status, idle: bool) -> [Men
         info(heading),
         RadioGroup {
             selected: selected.unwrap_or(usize::MAX),
-            select: Box::new(move |t: &mut Tray, i| {
+            select: Box::new(move |t: &mut Tray, i, _| {
                 if Some(i) != selected {
                     t.run(Action::Set(setting, &setting.choices[i]))
                 }
@@ -281,7 +281,7 @@ mod tests {
             match item {
                 MenuItem::Standard(i) => out.push(i.label.clone()),
                 MenuItem::Checkmark(i) => out.push(i.label.clone()),
-                MenuItem::SubMenu(m) => {
+                MenuItem::Submenu(m) => {
                     out.push(m.label.clone());
                     all_labels(&m.submenu, out);
                 }
@@ -326,7 +326,7 @@ mod tests {
         let settings = menu
             .iter()
             .find_map(|i| match i {
-                MenuItem::SubMenu(m) if m.label == "Settings" => Some(m),
+                MenuItem::Submenu(m) if m.label == "Settings" => Some(m),
                 _ => None,
             })
             .expect("without the settings window, Settings is a submenu");
@@ -357,7 +357,7 @@ mod tests {
             match item {
                 MenuItem::Standard(i) => check(&i.label, i.visible, out),
                 MenuItem::Checkmark(i) => check(&i.label, i.visible, out),
-                MenuItem::SubMenu(m) => {
+                MenuItem::Submenu(m) => {
                     check(&m.label, m.visible, out);
                     assert!(!m.submenu.is_empty(), "{:?} opens onto nothing", m.label);
                     walk(&m.submenu, out);
@@ -418,7 +418,7 @@ mod tests {
                 MenuItem::Standard(i) if i.label.ends_with('…') || i.label == "Test scan" => {
                     assert!(!i.enabled, "{} is live while busy", i.label)
                 }
-                MenuItem::SubMenu(m) if m.label.starts_with("Status") => {
+                MenuItem::Submenu(m) if m.label.starts_with("Status") => {
                     assert!(m.label.contains("Captured 3/30"), "{}", m.label)
                 }
                 _ => {}
