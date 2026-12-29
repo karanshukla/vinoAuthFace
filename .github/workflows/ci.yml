@@ -612,6 +612,15 @@ jobs:
           env -i /usr/local/bin/vinoauthface-auth --openvino-devices | tee "$RUNNER_TEMP/devices"
           grep -q '^/usr/local/lib/face-auth/openvino/libopenvino_c.so: .*CPU' "$RUNNER_TEMP/devices"
 
+      # Doctor exits 1 here (no camera, no one enrolled), so only the backend
+      # row is checked; a crash prints no JSON and fails too.
+      - name: Doctor finds OpenVINO
+        run: |
+          sudo vinoauthface doctor --json > "$RUNNER_TEMP/doctor.json" || true
+          jq . "$RUNNER_TEMP/doctor.json"
+          jq -e '.checks[] | select(.name == "backend")
+            | .status == "ok" and (.detail | startswith("openvino on CPU"))' "$RUNNER_TEMP/doctor.json"
+
       # Without OpenVINO the npu build runs both models on tract rather than
       # failing every scan; doctor warns. Moved aside, then put back.
       - name: Missing OpenVINO falls back to tract
