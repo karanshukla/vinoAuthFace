@@ -32,6 +32,17 @@ Requires the tray's root helper and links against glibc for Wayland/OpenGL. Inst
 
 On **About**, nothing checks the network until you click **Check for updates**. For a reminder once a day, turn on **Remind me about updates** on the **Security** page (`update_check = true`; off by default). Installing always asks for your password.
 
+Sliders cover the values worth using, not everything the files accept. A value set by hand outside a slider's range, or between named choices (shown as **Custom**), is displayed and kept. To go below the standard match threshold, edit `/etc/face-auth.toml`.
+
+| Choice | Value |
+|---|---|
+| Match threshold: Standard / Strict / Very strict | `threshold` = `0.6` / `0.65` / `0.7` |
+| Non-rigid motion: Not required / Required | `liveness.residual_motion_threshold` = `0` / `0.3` |
+
+On **Personal**, each value follows the system's until you click **Override** or pick a stricter choice. **Use system** or **Same as system** goes back.
+
+Settings most people never need are folded under **Advanced** at the end of Matching, Liveness and Personal, and under the lockout settings on Security. Its label counts the ones changed from their defaults, and a note appears above it when one weakens security, is ignored, or can stop face unlock.
+
 ## Saving
 
 Edits on **Personal** save immediately to `~/.config/face-auth.toml`; values looser than the system config are marked **Ignored**.
