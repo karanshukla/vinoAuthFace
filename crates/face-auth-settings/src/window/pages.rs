@@ -305,6 +305,16 @@ impl SettingsWindow {
         );
     }
 
+    /// What the liveness values are with only the file's preset set: what an
+    /// unset one falls back to.
+    fn preset_alone(&self) -> FaceAuthConfig {
+        let preset = self.system.raw(keys::LIVENESS_PRESET).and_then(|v| v.as_str());
+        let text = preset.map_or(String::new(), |p| {
+            format!("{} = {}\n", keys::LIVENESS_PRESET.written(), keys::string(p))
+        });
+        FaceAuthConfig::from_toml(&text).unwrap_or_else(|_| self.system.values())
+    }
+
     pub(super) fn liveness(&mut self, ui: &mut egui::Ui) {
         let c = self.system.values();
         let motion = c.liveness_motion_threshold();
@@ -354,7 +364,11 @@ impl SettingsWindow {
                     (picked != "standard").then(|| keys::string(picked)),
                 );
             }
-            if preset != "off" {
+            // Off by its own sliders keeps them: one can be under the pointer.
+            let by_hand = self.system.is_set(keys::LIVENESS_MOTION)
+                || self.system.is_set(keys::LIVENESS_RESIDUAL);
+            if preset != "off" || by_hand {
+                let unset = self.preset_alone();
                 self.number(
                     ui,
                     false,
@@ -364,7 +378,7 @@ impl SettingsWindow {
                         help: "Minimum movement between frames.".into(),
                         tone: Tone::Neutral,
                         value: motion.into(),
-                        default: 0.01,
+                        default: unset.liveness_motion_threshold().into(),
                         range: range_f64(limits::LIVENESS_MOTION_RANGE),
                         unit: Unit::Ratio(3),
                         log: true,
@@ -380,7 +394,7 @@ impl SettingsWindow {
                         help: "Natural movement like blinking or turning.".into(),
                         tone: Tone::Neutral,
                         value: residual.into(),
-                        default: 0.0,
+                        default: unset.liveness_residual_motion_threshold().into(),
                         range: range_f64(limits::LIVENESS_MOTION_RANGE),
                         unit: Unit::Ratio(2),
                         log: false,
