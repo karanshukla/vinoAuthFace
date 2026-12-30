@@ -2,6 +2,69 @@
 
 use super::*;
 
+// What the sliders offer: narrower than what the config accepts, whose far ends
+// stop face unlock from working.
+const DETECTION: RangeInclusive<f64> = 0.3..=0.8;
+const FACE_SIZE: RangeInclusive<f64> = 0.0..=50.0;
+const MOTION: RangeInclusive<f64> = 0.0..=0.1;
+const SCAN_TIME: RangeInclusive<f64> = 2.0..=15.0;
+const CAMERA_TIMEOUT: RangeInclusive<f64> = 1.0..=10.0;
+const PAUSE: RangeInclusive<f64> = 0.0..=1.0;
+const FAILURES: RangeInclusive<f64> = 1.0..=10.0;
+const COOLDOWN: RangeInclusive<f64> = 1.0..=30.0;
+
+/// Between what strangers and photos score (under 0.6) and what an enrolled
+/// face does (from about 0.76 with `mbf`, 0.83 with `r50`).
+const MATCHES: [(f64, &str); 3] = [(0.6, "Standard"), (0.65, "Strict"), (0.7, "Very strict")];
+
+/// The strict preset's: moved photos peak around 0.2, blinks reach 0.3 to 0.6.
+const NON_RIGID: f64 = 0.3;
+
+fn match_note(threshold: f32) -> (&'static str, Tone) {
+    if threshold < 0.595 {
+        ("Low enough that someone else, or a photo of you, could match.", Tone::Warn)
+    } else if threshold > 0.755 {
+        ("High enough that your own face may not match.", Tone::Warn)
+    } else {
+        ("How closely a face must match. Stricter may ask for your password more often.", Tone::Neutral)
+    }
+}
+
+fn non_rigid_note(threshold: f32) -> (&'static str, Tone) {
+    if threshold > 0.605 {
+        ("More than a blink usually shows, so your own face may not unlock.", Tone::Warn)
+    } else {
+        ("A blink or a turn of the head, which a photo moved by hand can't show.", Tone::Neutral)
+    }
+}
+
+fn percent(ratio: f32) -> f64 {
+    f64::from(ratio) * 100.0
+}
+
+/// `range` from this computer's value up.
+fn from_floor(floor: f64, range: RangeInclusive<f64>) -> RangeInclusive<f64> {
+    floor..=range.end().max(floor)
+}
+
+/// A stricter-only row's help: what it does, and how your value stands to
+/// this computer's.
+fn beside_floor(
+    mine: Option<f32>,
+    floor: f32,
+    what: &str,
+    tone: Tone,
+    shown: &str,
+) -> (String, Tone) {
+    match mine {
+        Some(v) if v < floor => {
+            (format!("Ignored: looser than the system setting ({shown})."), Tone::Warn)
+        }
+        Some(_) => (format!("{what} System setting: {shown}."), tone),
+        None => (format!("{what} Same as system ({shown})."), tone),
+    }
+}
+
 impl SettingsWindow {
     /// Guided enrolment. The steps, and why they help a model, are in
     /// `face_auth_core::guided`.
@@ -127,6 +190,27 @@ impl SettingsWindow {
             Column::Right => {
                 widgets::group_label(ui, "Scan");
                 widgets::group(ui, |ui| self.timing(ui, false, &c));
+                ui.add_space(20.0);
+                widgets::group_label(ui, "Advanced");
+                widgets::group(ui, |ui| {
+                    self.number(
+                        ui,
+                        false,
+                        keys::DETECTOR_THRESHOLD,
+                        Num {
+                            title: "Face detection",
+                            help: "Confidence needed to count something as a face. Higher is stricter.".into(),
+                            tone: Tone::Neutral,
+                            value: c.detector_threshold().into(),
+                            default: 0.5,
+                            range: DETECTION,
+                            unit: Unit::Ratio(2),
+                            log: false,
+                            zero: None,
+                        },
+                    );
+                    self.camera_timing(ui, false, &c);
+                });
             }
         });
     }
@@ -134,14 +218,15 @@ impl SettingsWindow {
     pub(super) fn matching_rows(&mut self, ui: &mut egui::Ui, c: &FaceAuthConfig) {
         widgets::group_label(ui, "Matching");
         widgets::group(ui, |ui| {
-            self.number(
+            let (help, tone) = match_note(c.threshold());
+            self.pick(
                 ui,
                 false,
                 keys::THRESHOLD,
                 Num {
                     title: "Match threshold",
-                    help: "Higher values are stricter.".into(),
-                    tone: Tone::Neutral,
+                    help: help.into(),
+                    tone,
                     value: c.threshold().into(),
                     default: 0.6,
                     range: range_f64(limits::THRESHOLD_RANGE),
@@ -149,22 +234,8 @@ impl SettingsWindow {
                     log: false,
                     zero: None,
                 },
-            );
-            self.number(
-                ui,
                 false,
-                keys::DETECTOR_THRESHOLD,
-                Num {
-                    title: "Face detection",
-                    help: "Minimum confidence to detect a face.".into(),
-                    tone: Tone::Neutral,
-                    value: c.detector_threshold().into(),
-                    default: 0.5,
-                    range: range_f64(limits::DETECTOR_THRESHOLD_RANGE),
-                    unit: Unit::Ratio(2),
-                    log: false,
-                    zero: None,
-                },
+                &MATCHES,
             );
             self.number(
                 ui,
@@ -172,17 +243,26 @@ impl SettingsWindow {
                 keys::MIN_FACE_SIZE_RATIO,
                 Num {
                     title: "Smallest face",
-                    help: "Ignore faces smaller than this fraction of the frame.".into(),
+                    help: "Ignores faces that fill less of the frame than this.".into(),
                     tone: Tone::Neutral,
-                    value: c.min_face_size_ratio().into(),
+                    value: percent(c.min_face_size_ratio()),
                     default: 0.0,
-                    range: range_f64(limits::MIN_FACE_SIZE_RANGE),
-                    unit: Unit::Ratio(2),
+                    range: FACE_SIZE,
+                    unit: Unit::Percent,
                     log: false,
                     zero: Some("Off"),
                 },
             );
         });
+    }
+
+    /// The end of a timing row's help: how your value stands to the system's.
+    fn against_system(&self, user: bool, key: Key, shown: &str) -> String {
+        match (user, self.user.is_set(key)) {
+            (false, _) => String::new(),
+            (true, false) => format!(" Same as system ({shown})."),
+            (true, true) => format!(" System setting: {shown}."),
+        }
     }
 
     /// The scan timing rows, for either file: they're the same keys and
@@ -191,28 +271,10 @@ impl SettingsWindow {
         let sys = self.system.values();
         let def =
             |user_default: u64, built_in: u64| secs(if user { user_default } else { built_in });
-        let unset: Vec<Key> = [
-            keys::SCAN_DURATION_MS,
-            keys::LIVENESS_GRACE_MS,
-            keys::CAPTURE_TIMEOUT_MS,
-            keys::SCAN_INTERVAL_MS,
-        ]
-        .into_iter()
-        .filter(|key| user && !self.user.is_set(*key))
-        .collect();
-        let inherits = |key: Key, shown: String| {
-            if unset.contains(&key) {
-                format!(" System default: {shown}.")
-            } else {
-                String::new()
-            }
-        };
+        let shown = Unit::Seconds.show(secs(sys.scan_duration_ms()));
         let help = format!(
             "How long to scan before falling back to your password.{}",
-            inherits(
-                keys::SCAN_DURATION_MS,
-                Unit::Seconds.show(secs(sys.scan_duration_ms()))
-            )
+            self.against_system(user, keys::SCAN_DURATION_MS, &shown)
         );
         self.number(
             ui,
@@ -224,7 +286,7 @@ impl SettingsWindow {
                 tone: Tone::Neutral,
                 value: secs(c.scan_duration_ms()),
                 default: def(sys.scan_duration_ms(), 5000),
-                range: range_secs(limits::SCAN_DURATION_RANGE),
+                range: SCAN_TIME,
                 unit: Unit::Seconds,
                 log: false,
                 zero: None,
@@ -233,12 +295,10 @@ impl SettingsWindow {
         let liveness_on =
             c.liveness_motion_threshold() > 0.0 || c.liveness_residual_motion_threshold() > 0.0;
         if liveness_on {
+            let shown = Unit::Seconds.show_with(secs(sys.liveness_grace_ms()), Some("Off"));
             let help = format!(
                 "Extra wait after a match for movement.{}",
-                inherits(
-                    keys::LIVENESS_GRACE_MS,
-                    Unit::Seconds.show(secs(sys.liveness_grace_ms()))
-                )
+                self.against_system(user, keys::LIVENESS_GRACE_MS, &shown)
             );
             self.number(
                 ui,
@@ -253,16 +313,21 @@ impl SettingsWindow {
                     range: range_secs(limits::LIVENESS_GRACE_RANGE),
                     unit: Unit::Seconds,
                     log: false,
-                    zero: None,
+                    zero: Some("Off"),
                 },
             );
         }
+    }
+
+    /// The camera's own timing, for either file, as `timing`.
+    pub(super) fn camera_timing(&mut self, ui: &mut egui::Ui, user: bool, c: &FaceAuthConfig) {
+        let sys = self.system.values();
+        let def =
+            |user_default: u64, built_in: u64| secs(if user { user_default } else { built_in });
+        let shown = Unit::Seconds.show(secs(sys.capture_timeout_ms() as u64));
         let help = format!(
             "Wait limit for a single camera frame.{}",
-            inherits(
-                keys::CAPTURE_TIMEOUT_MS,
-                Unit::Seconds.show(secs(sys.capture_timeout_ms() as u64))
-            )
+            self.against_system(user, keys::CAPTURE_TIMEOUT_MS, &shown)
         );
         self.number(
             ui,
@@ -274,19 +339,20 @@ impl SettingsWindow {
                 tone: Tone::Neutral,
                 value: secs(c.capture_timeout_ms() as u64),
                 default: def(sys.capture_timeout_ms() as u64, 5000),
-                range: range_secs(limits::CAPTURE_TIMEOUT_RANGE),
+                range: CAMERA_TIMEOUT,
                 unit: Unit::Seconds,
                 log: false,
                 zero: None,
             },
         );
-        let help = format!(
-            "Delay between frames to reduce CPU use.{}",
-            inherits(
-                keys::SCAN_INTERVAL_MS,
-                Unit::Seconds.show_with(secs(sys.scan_interval_ms()), Some("Off"))
-            )
-        );
+        let shown = Unit::Seconds.show_with(secs(sys.scan_interval_ms()), Some("Off"));
+        let against = self.against_system(user, keys::SCAN_INTERVAL_MS, &shown);
+        let (what, tone) = if c.scan_interval_ms() >= c.scan_duration_ms() {
+            ("As long as the whole scan, so a face can't unlock.", Tone::Warn)
+        } else {
+            ("Uses less CPU, but unlocks more slowly.", Tone::Neutral)
+        };
+        let help = format!("{what}{against}");
         self.number(
             ui,
             user,
@@ -294,10 +360,10 @@ impl SettingsWindow {
             Num {
                 title: "Pause between frames",
                 help,
-                tone: Tone::Neutral,
+                tone,
                 value: secs(c.scan_interval_ms()),
                 default: def(sys.scan_interval_ms(), 0),
-                range: range_secs(limits::SCAN_INTERVAL_RANGE),
+                range: PAUSE,
                 unit: Unit::Seconds,
                 log: false,
                 zero: Some("Off"),
@@ -375,39 +441,50 @@ impl SettingsWindow {
                     keys::LIVENESS_MOTION,
                     Num {
                         title: "Face motion",
-                        help: "Minimum movement between frames.".into(),
+                        help: "Movement needed to accept a match. Higher is stricter.".into(),
                         tone: Tone::Neutral,
                         value: motion.into(),
                         default: unset.liveness_motion_threshold().into(),
-                        range: range_f64(limits::LIVENESS_MOTION_RANGE),
+                        range: MOTION,
                         unit: Unit::Ratio(3),
                         log: true,
                         zero: Some("Off"),
                     },
                 );
-                self.number(
+                let (help, tone) = non_rigid_note(residual);
+                self.pick(
                     ui,
                     false,
                     keys::LIVENESS_RESIDUAL,
                     Num {
                         title: "Non-rigid motion",
-                        help: "Natural movement like blinking or turning.".into(),
-                        tone: Tone::Neutral,
+                        help: help.into(),
+                        tone,
                         value: residual.into(),
                         default: unset.liveness_residual_motion_threshold().into(),
                         range: range_f64(limits::LIVENESS_MOTION_RANGE),
                         unit: Unit::Ratio(2),
                         log: false,
-                        zero: Some("Off"),
+                        zero: None,
                     },
+                    false,
+                    &[(0.0, "Not required"), (NON_RIGID, "Required")],
                 );
+            }
+        });
+        // Read after the rows above, which may have just changed it.
+        let c = self.system.values();
+        if c.liveness_motion_threshold() > 0.0 {
+            ui.add_space(20.0);
+            widgets::group_label(ui, "Advanced");
+            widgets::group(ui, |ui| {
                 self.number(
                     ui,
                     false,
                     keys::LIVENESS_WINDOW_MS,
                     Num {
                         title: "Liveness window",
-                        help: "Window for comparing frames.".into(),
+                        help: "How far back to look for movement. Longer is looser.".into(),
                         tone: Tone::Neutral,
                         value: secs(c.liveness_window_ms()),
                         default: 1.0,
@@ -417,8 +494,8 @@ impl SettingsWindow {
                         zero: Some("Consecutive"),
                     },
                 );
-            }
-        });
+            });
+        }
     }
 
     pub(super) fn camera_page(&mut self, ui: &mut egui::Ui) {
@@ -765,43 +842,56 @@ impl SettingsWindow {
                     tone: Tone::Neutral,
                     value: lockout.threshold.into(),
                     default: 5.0,
-                    range: 1.0..=50.0,
+                    range: FAILURES,
                     unit: Unit::Count,
                     log: false,
                     zero: None,
                 },
             );
+            let off = "Off: failed scans are never slowed down.";
+            let (help, tone) = if lockout.base_delay_ms == 0 {
+                (off, Tone::Warn)
+            } else {
+                ("First cooldown; doubles after each further failure.", Tone::Neutral)
+            };
             self.number(
                 ui,
                 false,
                 keys::LOCKOUT_BASE_DELAY_MS,
                 Num {
                     title: "Initial cooldown",
-                    help: "First cooldown; doubles after each further failure.".into(),
-                    tone: Tone::Neutral,
+                    help: help.into(),
+                    tone,
                     value: secs(lockout.base_delay_ms),
                     default: 2.0,
-                    range: 0.0..=60.0,
+                    range: COOLDOWN,
                     unit: Unit::Seconds,
                     log: false,
-                    zero: None,
+                    zero: Some("Off"),
                 },
             );
-            self.number(
+            let (help, tone) = if lockout.max_delay_ms == 0 {
+                (off, Tone::Warn)
+            } else {
+                ("Cap on how long cooldowns can grow.", Tone::Neutral)
+            };
+            self.pick(
                 ui,
                 false,
                 keys::LOCKOUT_MAX_DELAY_MS,
                 Num {
                     title: "Maximum cooldown",
-                    help: "Cap on how long cooldowns can grow.".into(),
-                    tone: Tone::Neutral,
+                    help: help.into(),
+                    tone,
                     value: secs(lockout.max_delay_ms),
                     default: 300.0,
                     range: 0.0..=3600.0,
                     unit: Unit::Seconds,
-                    log: true,
-                    zero: None,
+                    log: false,
+                    zero: Some("Off"),
                 },
+                false,
+                &[(60.0, "1 min"), (300.0, "5 min"), (900.0, "15 min"), (3600.0, "1 hour")],
             );
         });
         ui.add_space(20.0);
@@ -895,81 +985,112 @@ impl SettingsWindow {
             "Saved immediately. Can only be stricter than the system setting.",
         );
         widgets::group(ui, |ui| {
-            let floors = [
-                (
-                    keys::THRESHOLD,
-                    "Match threshold",
-                    sys.threshold(),
-                    mine.threshold,
-                    limits::THRESHOLD_RANGE,
-                    2,
-                    None,
-                ),
-                (
-                    keys::DETECTOR_THRESHOLD,
-                    "Face detection",
-                    sys.detector_threshold(),
-                    mine.detector_threshold,
-                    limits::DETECTOR_THRESHOLD_RANGE,
-                    2,
-                    None,
-                ),
-                (
-                    keys::MIN_FACE_SIZE_RATIO,
-                    "Smallest face",
-                    sys.min_face_size_ratio(),
-                    mine.min_face_size_ratio,
-                    limits::MIN_FACE_SIZE_RANGE,
-                    2,
-                    Some("Off"),
-                ),
-                (
-                    keys::LIVENESS_MOTION,
-                    "Face motion",
-                    sys.liveness_motion_threshold(),
-                    mine.liveness_motion_threshold,
-                    limits::LIVENESS_MOTION_RANGE,
-                    3,
-                    Some("Off"),
-                ),
-                (
-                    keys::LIVENESS_RESIDUAL,
-                    "Non-rigid motion",
-                    sys.liveness_residual_motion_threshold(),
-                    mine.liveness_residual_motion_threshold,
-                    limits::LIVENESS_MOTION_RANGE,
-                    2,
-                    Some("Off"),
-                ),
-            ];
-            for (key, title, floor, mine, range, decimals, zero) in floors {
-                let shown = Unit::Ratio(decimals).show_with(floor.into(), zero);
-                let (help, tone) = match mine {
-                    Some(v) if v < floor => (
-                        format!("Ignored: looser than the system setting ({shown})."),
-                        Tone::Warn,
-                    ),
-                    Some(_) => (format!("System setting: {shown}."), Tone::Neutral),
-                    None => (format!("Using system setting ({shown})."), Tone::Neutral),
-                };
-                self.number(
-                    ui,
-                    true,
-                    key,
-                    Num {
-                        title,
-                        help,
-                        tone,
-                        value: mine.unwrap_or(floor).into(),
-                        default: floor.into(),
-                        range: f64::from(floor)..=f64::from(*range.end()),
-                        unit: Unit::Ratio(decimals),
-                        log: key == keys::LIVENESS_MOTION,
-                        zero,
-                    },
-                );
-            }
+            let shown = Unit::Ratio(2).show(sys.threshold().into());
+            let (note, tone) = match_note(mine.threshold.unwrap_or(sys.threshold()));
+            let (help, tone) = beside_floor(mine.threshold, sys.threshold(), note, tone, &shown);
+            self.stricter_pick(
+                ui,
+                keys::THRESHOLD,
+                "Match threshold",
+                (help, tone),
+                (mine.threshold, sys.threshold()),
+                &MATCHES,
+            );
+            let floor = sys.min_face_size_ratio();
+            let shown = Unit::Percent.show_with(percent(floor), Some("Off"));
+            let what = "Ignores faces that fill less of the frame than this.";
+            let (help, tone) =
+                beside_floor(mine.min_face_size_ratio, floor, what, Tone::Neutral, &shown);
+            self.number(
+                ui,
+                true,
+                keys::MIN_FACE_SIZE_RATIO,
+                Num {
+                    title: "Smallest face",
+                    help,
+                    tone,
+                    value: percent(mine.min_face_size_ratio.unwrap_or(floor).max(floor)),
+                    default: percent(floor),
+                    range: from_floor(percent(floor), FACE_SIZE),
+                    unit: Unit::Percent,
+                    log: false,
+                    zero: Some("Off"),
+                },
+            );
+            let floor = sys.liveness_motion_threshold();
+            let shown = Unit::Ratio(3).show_with(floor.into(), Some("Off"));
+            let what = "Movement needed to accept a match.";
+            let (help, tone) =
+                beside_floor(mine.liveness_motion_threshold, floor, what, Tone::Neutral, &shown);
+            self.number(
+                ui,
+                true,
+                keys::LIVENESS_MOTION,
+                Num {
+                    title: "Face motion",
+                    help,
+                    tone,
+                    value: mine.liveness_motion_threshold.unwrap_or(floor).max(floor).into(),
+                    default: floor.into(),
+                    range: from_floor(floor.into(), MOTION),
+                    unit: Unit::Ratio(3),
+                    log: true,
+                    zero: Some("Off"),
+                },
+            );
+            let floor = sys.liveness_residual_motion_threshold();
+            let mine = mine.liveness_residual_motion_threshold;
+            let shown = if floor == 0.0 {
+                "Not required".to_string()
+            } else {
+                Unit::Ratio(2).show(floor.into())
+            };
+            let (note, tone) = non_rigid_note(mine.unwrap_or(floor));
+            let (help, tone) = beside_floor(mine, floor, note, tone, &shown);
+            self.stricter_pick(
+                ui,
+                keys::LIVENESS_RESIDUAL,
+                "Non-rigid motion",
+                (help, tone),
+                (mine, floor),
+                &[(NON_RIGID, "Required")],
+            );
         });
+    }
+
+    /// One of `named`, or this computer's value: only the ones stricter than
+    /// that are offered, since a looser one is ignored.
+    fn stricter_pick(
+        &mut self,
+        ui: &mut egui::Ui,
+        key: Key,
+        title: &str,
+        (help, tone): (String, Tone),
+        (mine, floor): (Option<f32>, f32),
+        named: &[(f64, &str)],
+    ) {
+        let floor = f64::from(floor);
+        let unit = Unit::Ratio(2);
+        let stricter: Vec<_> =
+            named.iter().copied().filter(|(v, _)| *v >= floor + unit.step() / 2.0).collect();
+        self.pick(
+            ui,
+            true,
+            key,
+            Num {
+                title,
+                help,
+                tone,
+                value: mine.map_or(floor, f64::from),
+                default: floor,
+                range: floor..=1.0,
+                unit,
+                log: false,
+                zero: None,
+            },
+            true,
+            &stricter,
+        );
     }
 
     pub(super) fn timing_and_camera_for_you(
@@ -978,31 +1099,81 @@ impl SettingsWindow {
         sys: &FaceAuthConfig,
         mine: &FaceAuthConfig,
     ) {
+        let effective = sys.clone().with_user_overlay(mine);
         widgets::group_label(ui, "Scan timing");
-        widgets::group(ui, |ui| {
-            let effective = sys.clone().with_user_overlay(mine);
-            self.timing(ui, true, &effective);
-        });
+        widgets::group(ui, |ui| self.timing(ui, true, &effective));
         ui.add_space(20.0);
         widgets::group_label(ui, "Camera and tray");
         widgets::group(ui, |ui| {
             self.camera(ui, true);
-            self.number(
+            self.pick(
                 ui,
                 true,
                 keys::TRAY_IDLE_MINUTES,
                 Num {
                     title: "Hide tray icon after",
-                    help: "Minutes of inactivity before the tray icon hides.".into(),
+                    help: "How long with no activity before the tray icon hides.".into(),
                     tone: Tone::Neutral,
                     value: mine.tray_idle_minutes() as f64,
                     default: 30.0,
                     range: 0.0..=1440.0,
                     unit: Unit::Minutes,
                     log: false,
-                    zero: Some("Never"),
+                    zero: None,
                 },
+                false,
+                &[(5.0, "5 min"), (30.0, "30 min"), (60.0, "1 hour"), (0.0, "Never")],
             );
         });
+        ui.add_space(20.0);
+        widgets::group_label(ui, "Advanced");
+        widgets::group(ui, |ui| {
+            let floor = sys.detector_threshold();
+            let shown = Unit::Ratio(2).show(floor.into());
+            let what = "Confidence needed to count something as a face.";
+            let (help, tone) =
+                beside_floor(mine.detector_threshold, floor, what, Tone::Neutral, &shown);
+            self.number(
+                ui,
+                true,
+                keys::DETECTOR_THRESHOLD,
+                Num {
+                    title: "Face detection",
+                    help,
+                    tone,
+                    value: mine.detector_threshold.unwrap_or(floor).max(floor).into(),
+                    default: floor.into(),
+                    range: from_floor(floor.into(), DETECTION),
+                    unit: Unit::Ratio(2),
+                    log: false,
+                    zero: None,
+                },
+            );
+            self.camera_timing(ui, true, &effective);
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_match_choices_carry_no_warning() {
+        for (value, name) in MATCHES {
+            assert_eq!(match_note(value as f32).1, Tone::Neutral, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_match_threshold_outside_the_safe_band_warns() {
+        assert_eq!(match_note(0.59).1, Tone::Warn);
+        assert_eq!(match_note(0.76).1, Tone::Warn);
+    }
+
+    #[test]
+    fn non_rigid_motion_warns_past_what_a_blink_shows() {
+        assert_eq!(non_rigid_note(0.6).1, Tone::Neutral);
+        assert_eq!(non_rigid_note(0.61).1, Tone::Warn);
     }
 }

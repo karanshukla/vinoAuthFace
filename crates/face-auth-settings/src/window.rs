@@ -6,7 +6,7 @@
 //! holds Apply is one control row tall, and only there while something waits.
 //! The user's own file saves as it changes, as usual.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -135,6 +135,8 @@ impl Page {
 enum Unit {
     /// A fraction, to this many decimals.
     Ratio(usize),
+    /// Stored as a fraction, shown and dragged as a percentage.
+    Percent,
     /// Stored in milliseconds, shown in seconds.
     Seconds,
     Count,
@@ -146,7 +148,7 @@ impl Unit {
         match self {
             Unit::Ratio(decimals) => 10f64.powi(-(decimals as i32)),
             Unit::Seconds => 0.1,
-            Unit::Count | Unit::Minutes => 1.0,
+            Unit::Percent | Unit::Count | Unit::Minutes => 1.0,
         }
     }
 
@@ -156,6 +158,7 @@ impl Unit {
                 let scale = 10f64.powi(decimals as i32);
                 keys::float(((v * scale).round() / scale) as f32)
             }
+            Unit::Percent => keys::float((v.round() / 100.0) as f32),
             Unit::Seconds => keys::int((v * 1000.0).round().max(0.0) as u64),
             Unit::Count | Unit::Minutes => keys::int(v.round().max(0.0) as u64),
         }
@@ -165,6 +168,7 @@ impl Unit {
     fn format(self) -> (usize, &'static str) {
         match self {
             Unit::Ratio(decimals) => (decimals, ""),
+            Unit::Percent => (0, "%"),
             Unit::Seconds => (1, " s"),
             Unit::Count => (0, ""),
             Unit::Minutes => (0, " min"),
@@ -174,6 +178,7 @@ impl Unit {
     fn show(self, v: f64) -> String {
         match self {
             Unit::Ratio(decimals) => format!("{v:.decimals$}"),
+            Unit::Percent => format!("{v:.0}%"),
             Unit::Seconds => format!("{} s", trim(v, 1)),
             Unit::Count => format!("{v:.0}"),
             Unit::Minutes => format!("{v:.0} min"),
@@ -232,6 +237,8 @@ struct Num<'a> {
     /// What not setting it means: the built-in default, or for the user's
     /// file, this computer's value.
     default: f64,
+    /// The values worth dragging to. One outside them, set by hand, widens
+    /// its slider (`SettingsWindow::reach`).
     range: RangeInclusive<f64>,
     unit: Unit,
     log: bool,
@@ -270,6 +277,11 @@ pub struct SettingsWindow {
     /// a user's own file may name.
     ir_cameras: Vec<String>,
     notice: Option<(Tone, String)>,
+    /// Your own settings with their slider open, set or not yet.
+    overriding: HashSet<Key>,
+    /// Each slider's range, widened to every value it has had to show. It
+    /// never shrinks, so the bar doesn't change under a drag.
+    reach: HashMap<(bool, Key), RangeInclusive<f64>>,
     /// Path fields being typed in, by file and key.
     drafts: HashMap<(bool, Key), String>,
     pub(crate) enrol: enrol::Shared,
@@ -357,6 +369,8 @@ impl SettingsWindow {
             cameras: Vec::new(),
             ir_cameras: Vec::new(),
             notice: None,
+            overriding: HashSet::new(),
+            reach: HashMap::new(),
             drafts: HashMap::new(),
             enrol: enrol::Shared::default(),
             spawner: enrol::pkexec,

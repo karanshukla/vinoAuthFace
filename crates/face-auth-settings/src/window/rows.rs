@@ -12,6 +12,11 @@ fn shown_value(value: f64, step: f64, range: &RangeInclusive<f64>) -> f64 {
     ((value / step).round() * step).clamp(*range.start(), *range.end())
 }
 
+/// `range`, stretched to hold `value`.
+fn widened(range: &RangeInclusive<f64>, value: f64) -> RangeInclusive<f64> {
+    range.start().min(value)..=range.end().max(value)
+}
+
 /// Extra padding that makes a number box as wide as the widest on its page, so
 /// the bars beside them line up.
 struct NumberColumn {
@@ -57,15 +62,29 @@ fn find_cam<'a>(
 }
 
 impl SettingsWindow {
-    pub(super) fn number(&mut self, ui: &mut egui::Ui, user: bool, key: Key, n: Num<'_>) {
+    /// A number on a slider. In your own file it stays shut, following this
+    /// computer's value, until you override it.
+    pub(super) fn number(&mut self, ui: &mut egui::Ui, user: bool, key: Key, mut n: Num<'_>) {
         let set = self.file(user).is_set(key);
         let step = n.unit.step();
+        let follows = !set && (n.value - n.default).abs() < step / 2.0;
+        if user && follows && !self.overriding.contains(&key) {
+            Row::new(n.title).help(&n.help).tone(n.tone).show(ui, |ui, _| {
+                let open = ui.add(Button::secondary("Override").small());
+                if a11y::for_what(open, n.title).clicked() {
+                    self.overriding.insert(key);
+                }
+            });
+            return;
+        }
+        let reach = self.reach.entry((user, key)).or_insert_with(|| n.range.clone());
+        *reach = widened(reach, (n.value / step).round() * step);
+        n.range = reach.clone();
         let before = shown_value(n.value, step, &n.range);
-        // By the value in the file, not the one the bar is held to: one looser than
-        // this computer's draws at the floor, and still needs a way out.
-        let resets = set && (n.value - n.default).abs() >= step / 2.0;
+        let resets = if user { set || self.overriding.contains(&key) } else { set && ( before - n.default).abs() >= step / 2.0 };
         let mut v = before;
         let mut out = None;
+        let mut close = false;
         let stacked = ui.available_width() < widgets::NARROW;
         let column = NumberColumn::of(ui, self.page, &n);
         Row::new(n.title)
@@ -75,21 +94,74 @@ impl SettingsWindow {
                 // Hidden, it keeps its space, so the bar stays put under a drag. The space goes
                 // where it doesn't show: beside the label, or right of controls under it.
                 let reset = |ui: &mut egui::Ui| {
-                    let reset = ui.add_visible(resets, Button::ghost("Default").small());
+                    let words = if user { "Use system" } else { "Default" };
+                    let reset = ui.add_visible(resets, Button::ghost(words).small());
                     resets && a11y::for_what(reset, n.title).clicked()
                 };
-                let mut clicked = stacked && reset(ui);
+                close = stacked && reset(ui);
                 let response = column.scope(ui, |ui| slider(ui, named, &mut v, &n));
-                clicked |= !stacked && reset(ui);
-                if clicked {
+                close |= !stacked && reset(ui);
+                if close {
                     out = Some(None);
                 } else if response.changed() && (v - before).abs() >= step / 2.0 {
                     let same = (v - n.default).abs() < step / 2.0;
                     out = Some((!same).then(|| n.unit.literal(v)));
                 }
             });
+        if close {
+            self.overriding.remove(&key);
+        } else if user && (set || out.is_some()) {
+            self.overriding.insert(key);
+        }
         if let Some(value) = out {
             self.set(user, key, value);
+        }
+    }
+
+    /// A number picked by name. One set by hand to anything else shows as
+    /// Custom until another is picked. `inherits` adds "Same as system" for a
+    /// key of yours that follows this computer's.
+    pub(super) fn pick(
+        &mut self,
+        ui: &mut egui::Ui,
+        user: bool,
+        key: Key,
+        n: Num<'_>,
+        inherits: bool,
+        named: &[(f64, &str)],
+    ) {
+        let same = |a: f64, b: f64| (a - b).abs() < n.unit.step() / 2.0;
+        let mut values: Vec<Option<f64>> = Vec::new();
+        let mut labels: Vec<String> = Vec::new();
+        if inherits {
+            values.push(None);
+            labels.push("Same as system".into());
+        }
+        for (value, label) in named {
+            values.push(Some(*value));
+            labels.push((*label).into());
+        }
+        let follows = inherits && same(n.value, n.default);
+        let current = if follows {
+            0
+        } else {
+            let known = values.iter().position(|v| v.is_some_and(|v| same(v, n.value)));
+            known.unwrap_or_else(|| {
+                values.push(Some(n.value));
+                labels.push(format!("Custom ({})", n.unit.show_with(n.value, n.zero)));
+                values.len() - 1
+            })
+        };
+        let options: Vec<(usize, &str)> =
+            labels.iter().enumerate().map(|(i, l)| (i, l.as_str())).collect();
+        let mut picked = current;
+        let mut changed = false;
+        Row::new(n.title).help(&n.help).tone(n.tone).show(ui, |ui, _| {
+            changed = widgets::button_group(ui, n.title, &mut picked, &options);
+        });
+        if changed {
+            let value = values[picked].filter(|v| inherits || !same(*v, n.default));
+            self.set(user, key, value.map(|v| n.unit.literal(v)));
         }
     }
 
