@@ -847,21 +847,23 @@ impl SettingsWindow {
             Column::Left => self.stricter_for_you(ui, &sys, &mine),
             Column::Right => {
                 self.timing_and_camera_for_you(ui, &sys, &mine);
-                self.look_for_you(ui);
             }
         });
     }
 
-    fn look_for_you(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn appearance(&mut self, ui: &mut egui::Ui) {
+        let mut mode = theme::ThemeMode::parse(&self.look.theme);
         let look = &mut self.look;
-        if !vino_ui::window::desktop_group(
+        if !vino_ui::window::appearance_group(
             ui,
+            &mut mode,
             &mut look.system_title_bar,
             &mut self.app_title_bar,
             &mut look.system_colors,
         ) {
             return;
         }
+        look.theme = mode.as_str().to_string();
         if let Err(e) = self.look.save(&self.window_file) {
             self.notice = Some((Tone::Error, format!("Could not save your settings: {e}")));
         }

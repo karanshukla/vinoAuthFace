@@ -42,11 +42,12 @@ pub enum Page {
     Models,
     Security,
     You,
+    Appearance,
     About,
 }
 
 impl Page {
-    pub const ALL: [Page; 8] = [
+    pub const ALL: [Page; 9] = [
         Page::Face,
         Page::Matching,
         Page::Liveness,
@@ -54,6 +55,7 @@ impl Page {
         Page::Models,
         Page::Security,
         Page::You,
+        Page::Appearance,
         Page::About,
     ];
 
@@ -73,6 +75,7 @@ impl Page {
             Page::Models => "models",
             Page::Security => "security",
             Page::You => "you",
+            Page::Appearance => "appearance",
             Page::About => "about",
         }
     }
@@ -86,13 +89,16 @@ impl Page {
             Page::Models => "Models",
             Page::Security => "Security",
             Page::You => "Personal",
+            Page::Appearance => "Appearance",
             Page::About => vino_ui::about::TITLE,
         }
     }
 
     fn max_width(self) -> f32 {
         match self {
-            Page::Face | Page::Liveness | Page::Camera | Page::About => widgets::CONTENT_MAX,
+            Page::Face | Page::Liveness | Page::Camera | Page::Appearance | Page::About => {
+                widgets::CONTENT_MAX
+            }
             Page::Matching | Page::Models | Page::Security | Page::You => widgets::WIDE_MAX,
         }
     }
@@ -106,6 +112,7 @@ impl Page {
             Page::Models => Icon::Model,
             Page::Security => Icon::Lock,
             Page::You => Icon::User,
+            Page::Appearance => Icon::Palette,
             Page::About => Icon::Info,
         }
     }
@@ -556,10 +563,13 @@ impl SettingsWindow {
         if !title_bar {
             widgets::title(ui, self.page.title());
         }
-        if !matches!(self.page, Page::You | Page::Face | Page::About) {
+        if !matches!(
+            self.page,
+            Page::You | Page::Face | Page::Appearance | Page::About
+        ) {
             widgets::small(ui, "System-wide settings.");
         }
-        if !matches!(self.page, Page::You | Page::Face) {
+        if !matches!(self.page, Page::You | Page::Face | Page::Appearance) {
             if let Some(e) = &self.system.unreadable {
                 ui.add_space(12.0);
                 widgets::banner(
@@ -587,6 +597,7 @@ impl SettingsWindow {
             Page::Models => self.models(ui),
             Page::Security => self.security(ui),
             Page::You => self.you(ui),
+            Page::Appearance => self.appearance(ui),
             Page::About => vino_ui::about::page_with_updates(ui, &mut self.updater),
         }
     }
@@ -886,6 +897,7 @@ pub fn run(page: Option<Page>) -> ExitCode {
         options,
         Box::new(move |cc| {
             theme::install(&cc.egui_ctx);
+            theme::use_mode(&cc.egui_ctx, theme::ThemeMode::parse(&look.theme));
             theme::use_system_colours(&cc.egui_ctx, look.system_colors);
             let mut window = SettingsWindow::new(&cc.egui_ctx, page);
             window.app_title_bar = app_title_bar;
