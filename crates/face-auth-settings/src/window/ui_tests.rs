@@ -744,3 +744,72 @@ fn switching_theme_mode_saves_immediately_without_staging_apply() {
     assert!(h.query_by_role_and_label(Role::Button, "Apply…").is_none());
     assert!(!mine.exists());
 }
+
+fn press(h: &mut Harness<'_, SettingsWindow>, slider: &str, key: egui::Key) {
+    h.get_by_role_and_label(Role::Slider, slider).focus();
+    settle(h);
+    h.key_press(key);
+    settle(h);
+}
+
+#[test]
+fn turning_face_motion_off_by_its_slider_keeps_the_sliders() {
+    let (w, _, _) = window(Page::Liveness, "motion-off", None, refuse);
+    let mut h = harness(w, TALL, Theme::Light);
+    press(&mut h, "Face motion", egui::Key::Home);
+    assert_eq!(h.state().system.values().liveness_motion_threshold(), 0.0);
+    h.get_by_label("A still photo or video replay could unlock this computer.");
+    press(&mut h, "Face motion", egui::Key::End);
+    assert_eq!(h.state().system.values().liveness_motion_threshold(), 1.0);
+}
+
+#[test]
+fn non_rigid_motion_turns_off_under_the_strict_preset() {
+    let (w, _, _) = window(Page::Liveness, "strict-off", None, refuse);
+    let mut h = harness(w, TALL, Theme::Light);
+    h.get_by_role_and_label(Role::RadioButton, "Strict").click();
+    settle(&mut h);
+    press(&mut h, "Non-rigid motion", egui::Key::Home);
+    let residual = h.state().system.values().liveness_residual_motion_threshold();
+    assert_eq!(residual, 0.0);
+}
+
+#[test]
+fn an_ignored_value_of_yours_can_be_reset() {
+    let (w, _, mine) = window(Page::You, "reset-ignored", Some("threshold = 0.5\n"), refuse);
+    let mut h = harness(w, TALL, Theme::Light);
+    h.get_by_role_and_label(Role::Button, "Default Match threshold").click();
+    settle(&mut h);
+    h.get_by_label("Using system setting (0.60).");
+    assert!(!h.state().user.is_set(keys::THRESHOLD));
+    let saved = std::fs::read_to_string(&mine).unwrap();
+    assert!(!saved.lines().any(|l| l.starts_with("threshold")), "{saved}");
+}
+
+#[test]
+fn the_bars_on_a_page_line_up() {
+    for page in [Page::Matching, Page::Liveness, Page::Security, Page::You] {
+        for size in [TALL, NARROW] {
+            let (w, _, _) = window(page, "line-up", None, refuse);
+            let h = harness(w, size, Theme::Light);
+            for role in [Role::Slider, Role::SpinButton] {
+                let spans: Vec<_> =
+                    h.query_all_by_role(role).map(|n| n.rect().x_range()).collect();
+                assert!(spans.len() > 1);
+                for span in &spans {
+                    let off = (span.min - spans[0].min).abs().max((span.max - spans[0].max).abs());
+                    assert!(off < 1.0, "{} {role:?}: {spans:?}", page.title());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn number_boxes_end_where_the_switches_do() {
+    let (w, _, _) = window(Page::Security, "right-edge", None, refuse);
+    let h = harness(w, TALL, Theme::Light);
+    let switch = h.get_by_role_and_label(Role::Switch, "Skip over SSH").rect().right();
+    let number = h.get_by_role_and_label(Role::SpinButton, "Scan start delay").rect().right();
+    assert!((switch - number).abs() < 2.0, "{switch} {number}");
+}

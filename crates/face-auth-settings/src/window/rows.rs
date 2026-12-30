@@ -12,6 +12,35 @@ fn shown_value(value: f64, step: f64, range: &RangeInclusive<f64>) -> f64 {
     ((value / step).round() * step).clamp(*range.start(), *range.end())
 }
 
+/// Extra padding that makes a number box as wide as the widest on its page, so
+/// the bars beside them line up.
+struct NumberColumn {
+    padding: f32,
+}
+
+impl NumberColumn {
+    fn of(ui: &egui::Ui, page: Page, n: &Num<'_>) -> Self {
+        let own = n.widest_text(ui);
+        let id = egui::Id::unique(("number column", page.title()));
+        let widest = ui.data(|d| d.get_temp::<f32>(id)).unwrap_or(0.0);
+        if own > widest {
+            ui.data_mut(|d| d.insert_temp(id, own));
+            ui.ctx().request_discard("a wider number box");
+        }
+        NumberColumn { padding: (widest - own).max(0.0) / 2.0 }
+    }
+
+    fn scope<R>(&self, ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+        let spacing = ui.spacing().clone();
+        ui.spacing_mut().button_padding.x += self.padding;
+        // The box's text field is this less the padding.
+        ui.spacing_mut().interact_size.x += 2.0 * self.padding;
+        let out = add(ui);
+        *ui.spacing_mut() = spacing;
+        out
+    }
+}
+
 /// The listed camera `path` names, directly or through a symlink such as
 /// pin-camera.sh's `/dev/face-auth-ir` (pinned by
 /// `tests::a_symlink_finds_the_camera_it_points_at`,
@@ -32,21 +61,29 @@ impl SettingsWindow {
         let set = self.file(user).is_set(key);
         let step = n.unit.step();
         let before = shown_value(n.value, step, &n.range);
+        // By the value in the file, not the one the bar is held to: one looser than
+        // this computer's draws at the floor, and still needs a way out.
+        let resets = set && (n.value - n.default).abs() >= step / 2.0;
         let mut v = before;
         let mut out = None;
+        let stacked = ui.available_width() < widgets::NARROW;
+        let column = NumberColumn::of(ui, self.page, &n);
         Row::new(n.title)
             .help(&n.help)
             .tone(n.tone)
             .show(ui, |ui, named| {
-                // Only while it says something the default doesn't. Hidden, it keeps its space,
-                // so the bar stays put under a drag.
-                let resets = set && (before - n.default).abs() >= step / 2.0;
-                let reset = ui.add_visible(resets, Button::ghost("Default").small());
-                if resets && a11y::for_what(reset, n.title).clicked() {
+                // Hidden, it keeps its space, so the bar stays put under a drag. The space goes
+                // where it doesn't show: beside the label, or right of controls under it.
+                let reset = |ui: &mut egui::Ui| {
+                    let reset = ui.add_visible(resets, Button::ghost("Default").small());
+                    resets && a11y::for_what(reset, n.title).clicked()
+                };
+                let mut clicked = stacked && reset(ui);
+                let response = column.scope(ui, |ui| slider(ui, named, &mut v, &n));
+                clicked |= !stacked && reset(ui);
+                if clicked {
                     out = Some(None);
-                }
-                let response = slider(ui, named, &mut v, &n);
-                if response.changed() && (v - before).abs() >= step / 2.0 {
+                } else if response.changed() && (v - before).abs() >= step / 2.0 {
                     let same = (v - n.default).abs() < step / 2.0;
                     out = Some((!same).then(|| n.unit.literal(v)));
                 }

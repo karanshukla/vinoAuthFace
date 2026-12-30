@@ -161,6 +161,16 @@ impl Unit {
         }
     }
 
+    /// The digits after the point and the suffix in a number box.
+    fn format(self) -> (usize, &'static str) {
+        match self {
+            Unit::Ratio(decimals) => (decimals, ""),
+            Unit::Seconds => (1, " s"),
+            Unit::Count => (0, ""),
+            Unit::Minutes => (0, " min"),
+        }
+    }
+
     fn show(self, v: f64) -> String {
         match self {
             Unit::Ratio(decimals) => format!("{v:.decimals$}"),
@@ -227,6 +237,21 @@ struct Num<'a> {
     log: bool,
     /// Label shown instead of `0` when zero disables or changes the mode.
     zero: Option<&'static str>,
+}
+
+impl Num<'_> {
+    /// How wide the longest thing its number box can say is.
+    fn widest_text(&self, ui: &egui::Ui) -> f32 {
+        let (decimals, suffix) = self.unit.format();
+        let font = ui.style().drag_value_text_style.resolve(ui.style());
+        let width = |text: String| {
+            ui.painter().layout_no_wrap(text, font.clone(), egui::Color32::PLACEHOLDER).size().x
+        };
+        let top = format!("{:.decimals$}{suffix}", self.range.end());
+        // A 1 is narrower than the other digits.
+        let top = width(top.replace(|c: char| c.is_ascii_digit(), "0"));
+        top.max(self.zero.map_or(0.0, |word| width(word.into())))
+    }
 }
 
 pub struct SettingsWindow {
@@ -905,12 +930,7 @@ fn slider(
     value: &mut f64,
     n: &Num<'_>,
 ) -> egui::Response {
-    let (decimals, suffix) = match n.unit {
-        Unit::Ratio(d) => (d, ""),
-        Unit::Seconds => (1, " s"),
-        Unit::Count => (0, ""),
-        Unit::Minutes => (0, " min"),
-    };
+    let (decimals, suffix) = n.unit.format();
     let mut slider = Slider::new(value, n.range.clone())
         .decimals(decimals)
         .suffix(suffix)
