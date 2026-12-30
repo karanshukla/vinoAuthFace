@@ -41,6 +41,8 @@ Sliders cover the values worth using, not everything the files accept. A value s
 
 On **Personal**, each value follows the system's until you click **Override** or pick a stricter choice. **Use system** or **Same as system** goes back.
 
+Settings most people never need are folded under **Advanced** at the end of Matching, Liveness and Personal, and under the lockout settings on Security. Its label counts the ones changed from their defaults, and a note appears above it when one weakens security, is ignored, or can stop face unlock.
+
 ## Saving
 
 Edits on **Personal** save immediately to `~/.config/face-auth.toml`; values looser than the system config are marked **Ignored**.

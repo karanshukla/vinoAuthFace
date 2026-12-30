@@ -222,7 +222,7 @@ fn a_full_screen_window_puts_a_page_s_groups_in_two_columns() {
         (Page::Matching, "Matching", "Scan"),
         (Page::Models, "Recognition", "Disk space"),
         (Page::Security, "When a scan runs", "After failed scans"),
-        (Page::You, "Stricter thresholds", "Scan timing"),
+        (Page::You, "Stricter matching", "Scan timing"),
     ] {
         let (w, _, _) = window(page, "columns", None, refuse);
         let h = harness(w, [1440.0, 900.0], Theme::Light);
@@ -651,6 +651,7 @@ fn the_models_in_use_are_never_offered() {
 fn inapplicable_rows_hide_when_their_parent_setting_is_off() {
     let (w, _, _) = window(Page::Liveness, "conditional", None, refuse);
     let mut h = harness(w, TALL, Theme::Light);
+    open_drawer(&mut h);
     h.get_by_role_and_label(Role::SpinButton, "Face motion");
     h.get_by_role_and_label(Role::RadioButton, "Off").click();
     settle(&mut h);
@@ -745,6 +746,56 @@ fn switching_theme_mode_saves_immediately_without_staging_apply() {
     assert!(!mine.exists());
 }
 
+fn drawer_label(h: &Harness<'_, SettingsWindow>) -> Option<String> {
+    h.query_all_by_role(Role::Button)
+        .filter_map(|n| n.accesskit_node().label())
+        .find(|label| label.starts_with("Advanced"))
+}
+
+/// Opens the page's drawer and waits for it to finish sliding.
+fn open_drawer(h: &mut Harness<'_, SettingsWindow>) {
+    let label = drawer_label(h).expect("no drawer");
+    h.get_by_role_and_label(Role::Button, &label).click();
+    h.run_steps(60);
+    let button = h.get_by_role_and_label(Role::Button, &label);
+    assert_eq!(button.accesskit_node().data().is_expanded(), Some(true), "off screen?");
+}
+
+#[test]
+fn only_the_everyday_sliders_show_until_the_drawer_is_opened() {
+    for (page, everyday, all) in [
+        (Page::Matching, vec!["Scan time"], 6),
+        (Page::Liveness, vec![], 2),
+        (Page::Security, vec!["Scan start delay", "Failures allowed"], 3),
+        (Page::You, vec!["Scan time"], 7),
+    ] {
+        let (mut w, _, _) = window(page, "drawer", None, refuse);
+        overriding_all(&mut w);
+        let mut h = harness(w, TALL, Theme::Light);
+        assert_eq!(h.query_all_by_role(Role::Slider).count(), everyday.len(), "{}", page.title());
+        for title in everyday {
+            h.get_by_role_and_label(Role::Slider, title);
+        }
+        assert_eq!(drawer_label(&h).as_deref(), Some("Advanced"), "{}", page.title());
+        open_drawer(&mut h);
+        assert_eq!(h.query_all_by_role(Role::Slider).count(), all, "{}", page.title());
+    }
+}
+
+#[test]
+fn a_shut_drawer_says_what_it_hides() {
+    let (mut w, _, _) = window(Page::Security, "drawer-warns", None, refuse);
+    w.system.set(keys::LOCKOUT_BASE_DELAY_MS, Some("0".into()));
+    let h = harness(w, TALL, Theme::Light);
+    assert_eq!(drawer_label(&h).as_deref(), Some("Advanced (1 changed)"));
+    h.get_by_label("An advanced setting needs attention.");
+
+    let text = "detector_threshold = 0.4\n";
+    let (w, _, _) = window(Page::You, "drawer-ignored", Some(text), refuse);
+    let h = harness(w, TALL, Theme::Light);
+    h.get_by_label("An advanced setting needs attention.");
+}
+
 fn press(h: &mut Harness<'_, SettingsWindow>, slider: &str, key: egui::Key) {
     h.get_by_role_and_label(Role::Slider, slider).focus();
     settle(h);
@@ -756,6 +807,7 @@ fn press(h: &mut Harness<'_, SettingsWindow>, slider: &str, key: egui::Key) {
 fn turning_face_motion_off_by_its_slider_keeps_the_sliders() {
     let (w, _, _) = window(Page::Liveness, "motion-off", None, refuse);
     let mut h = harness(w, TALL, Theme::Light);
+    open_drawer(&mut h);
     press(&mut h, "Face motion", egui::Key::Home);
     assert_eq!(h.state().system.values().liveness_motion_threshold(), 0.0);
     h.get_by_label("A still photo or video replay could unlock this computer.");
@@ -769,6 +821,7 @@ fn non_rigid_motion_turns_off_under_the_strict_preset() {
     let mut h = harness(w, TALL, Theme::Light);
     h.get_by_role_and_label(Role::RadioButton, "Strict").click();
     settle(&mut h);
+open_drawer(&mut h);
     click_choice(&mut h, "Non-rigid motion", "Not required");
     let residual = h.state().system.values().liveness_residual_motion_threshold();
     assert_eq!(residual, 0.0);
@@ -794,6 +847,7 @@ fn an_ignored_value_of_yours_can_be_reset() {
     let text = "threshold = 0.5\ndetector_threshold = 0.4\n";
     let (w, _, mine) = window(Page::You, "reset-ignored", Some(text), refuse);
     let mut h = harness(w, TALL, Theme::Light);
+    open_drawer(&mut h);
     assert!(is_picked(&h, "Match threshold", "Custom (0.50)"));
     click_choice(&mut h, "Match threshold", "Same as system");
     h.get_by_role_and_label(Role::Button, "Use system Face detection").click();
@@ -808,6 +862,7 @@ fn an_ignored_value_of_yours_can_be_reset() {
 fn a_named_choice_writes_its_value_and_the_default_writes_none() {
     let (w, _, _) = window(Page::Security, "named", None, refuse);
     let mut h = harness(w, TALL, Theme::Light);
+    open_drawer(&mut h);
     click_choice(&mut h, "Maximum cooldown", "15 min");
     assert_eq!(h.state().system.values().lockout_max_delay_ms, Some(900_000));
     click_choice(&mut h, "Maximum cooldown", "5 min");
@@ -850,7 +905,8 @@ fn values_set_by_hand_outside_the_sliders_show_and_survive() {
         let (mut w, system, mine) = window(page, "by-hand", Some(text), refuse);
         std::fs::write(&system, text).unwrap();
         w.system.reload();
-        let h = harness(w, TALL, Theme::Light);
+        let mut h = harness(w, TALL, Theme::Light);
+        open_drawer(&mut h);
         assert_eq!(h.state().system.changes(), vec![], "{}", page.title());
         assert_eq!(std::fs::read_to_string(&mine).unwrap(), text);
         let shows = |title: &str, value: f64| {
@@ -880,7 +936,8 @@ fn values_set_by_hand_outside_the_sliders_show_and_survive() {
 fn a_cooldown_of_zero_says_lockout_is_off() {
     let (mut w, _, _) = window(Page::Security, "no-lockout", None, refuse);
     w.system.set(keys::LOCKOUT_BASE_DELAY_MS, Some("0".into()));
-    let h = harness(w, TALL, Theme::Light);
+    let mut h = harness(w, TALL, Theme::Light);
+    open_drawer(&mut h);
     h.get_by_label("Off: failed scans are never slowed down.");
 }
 
@@ -888,7 +945,8 @@ fn a_cooldown_of_zero_says_lockout_is_off() {
 fn a_pause_as_long_as_the_scan_warns() {
     let (mut w, _, _) = window(Page::Matching, "pause", None, refuse);
     w.system.set(keys::SCAN_INTERVAL_MS, Some("5000".into()));
-    let h = harness(w, TALL, Theme::Light);
+    let mut h = harness(w, TALL, Theme::Light);
+    open_drawer(&mut h);
     h.get_by_label_contains("so a face can't unlock");
 }
 
@@ -906,7 +964,8 @@ fn no_label_runs_under_a_control() {
                 if open {
                     overriding_all(&mut w);
                 }
-                let h = harness(w, size, Theme::Light);
+                let mut h = harness(w, size, Theme::Light);
+                open_drawer(&mut h);
                 let labels: Vec<_> = h.query_all_by_role(Role::Label).collect();
                 assert!(labels.len() > 4, "{} {size:?}", page.title());
                 for role in [Role::Slider, Role::SpinButton, Role::RadioButton, Role::Button] {
@@ -930,10 +989,11 @@ fn no_label_runs_under_a_control() {
 #[test]
 fn the_bars_on_a_page_line_up() {
     for page in [Page::Matching, Page::Liveness, Page::Security, Page::You] {
-        for size in [TALL, NARROW] {
+        for size in [TALL, [380.0, 2400.0]] {
             let (mut w, _, _) = window(page, "line-up", None, refuse);
             overriding_all(&mut w);
-            let h = harness(w, size, Theme::Light);
+            let mut h = harness(w, size, Theme::Light);
+            open_drawer(&mut h);
             for role in [Role::Slider, Role::SpinButton] {
                 let spans: Vec<_> =
                     h.query_all_by_role(role).map(|n| n.rect().x_range()).collect();
