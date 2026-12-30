@@ -195,6 +195,28 @@ fn the_pages_are_tabs_and_clicking_one_shows_it() {
 }
 
 #[test]
+fn appearance_and_about_are_pinned_to_the_bottom_of_the_sidebar() {
+    let (w, _, _) = window(Page::Face, "sidebar-foot", None, refuse);
+    let h = harness(w, WIDE, Theme::Light);
+    h.get_by_role_and_label(Role::TabList, "Pages");
+    h.get_by_role_and_label(Role::TabList, "App");
+
+    let tab_rect = |page: Page| h.get_by_role_and_label(Role::Tab, page.title()).rect();
+    let last_main = tab_rect(Page::You);
+    let appearance = tab_rect(Page::Appearance);
+    let about = tab_rect(Page::About);
+
+    assert!(
+        appearance.top() > last_main.bottom() + 20.0,
+        "expected Appearance ({appearance:?}) pinned below main pages ending at {last_main:?}"
+    );
+    assert!(
+        about.top() >= appearance.bottom(),
+        "expected About ({about:?}) below Appearance ({appearance:?})"
+    );
+}
+
+#[test]
 fn a_full_screen_window_puts_a_page_s_groups_in_two_columns() {
     for (page, left, right) in [
         (Page::Matching, "Matching", "Scan"),
