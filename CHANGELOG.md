@@ -3,13 +3,18 @@
 Releases are numbered consecutively (v2, v3, ...). GitHub's release pages list
 the pull requests in each one; this file says what changed for you.
 
-## [Unreleased]
+## [v23] - 2026-12-30
 
 - **Update reminders are off until you turn them on.** The tray used to check GitHub every day by default. Turn on Remind me about updates in Settings, or set `update_check = true`; if you already set it, nothing changes. There's one notification per release, and installing still asks for your password.
 - **A build from source is never offered a release,** even one built from a release tag.
 - **A deb or rpm install no longer gets an update button that can't work.** It links to the release, and your package manager does the update.
 - **About shows what changed in the new release.**
-- **Another program on your computer can no longer cut the tray off from D-Bus** with a malformed message ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724)).
+- **The settings window has an Appearance page.** Pick Light, Dark or System there; it follows the desktop by default. System title bar and System colors moved there from the Personal page.
+- **Several settings are picked by name instead of a slider:** Match threshold, Non-rigid motion, Maximum cooldown and the tray delay. A value you set by hand shows as Custom. The other sliders cover only the values worth using.
+- **Settings that weaken security or stop face unlock say so.**
+- **Rarely used settings are folded into an Advanced drawer,** which shows how many you've changed.
+- **Non-rigid motion can be turned off under the Strict preset.** It used to snap back to 0.30.
+- **Another program on your computer can no longer cut the tray off from D-Bus** with a malformed message ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724), [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740)).
 
 ## [v22] - 2026-12-25
 
