@@ -59,6 +59,18 @@ impl Page {
         Page::About,
     ];
 
+    const MAIN: [Page; 7] = [
+        Page::Face,
+        Page::Matching,
+        Page::Liveness,
+        Page::Camera,
+        Page::Models,
+        Page::Security,
+        Page::You,
+    ];
+
+    const FOOT: [Page; 2] = [Page::Appearance, Page::About];
+
     pub fn parse(name: &str) -> Option<Page> {
         let name = name.to_ascii_lowercase();
         Page::ALL
@@ -647,6 +659,42 @@ impl SettingsWindow {
             .exact_size(widgets::sidebar_width(window))
             .frame(widgets::sidebar_frame(p))
             .show(root, |ui| {
+                egui::Panel::bottom("sidebar-foot")
+                    .show_separator_line(false)
+                    .frame(egui::Frame::NONE.inner_margin(egui::Margin {
+                        top: 8,
+                        ..egui::Margin::ZERO
+                    }))
+                    .show(ui, |ui| {
+                        let rect = ui.available_rect_before_wrap();
+                        let y = rect.top() + 0.5;
+                        ui.painter().hline(
+                            (rect.left() + 8.0)..=(rect.right() - 8.0),
+                            y,
+                            egui::Stroke::new(1.0, p.rule),
+                        );
+                        ui.add_space(6.0);
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        a11y::tab_list(ui, "App");
+                        for page in Page::FOOT {
+                            let badge = (page == Page::About)
+                                .then(|| self.updater.available())
+                                .flatten();
+                            if widgets::nav_item(
+                                ui,
+                                page.icon(),
+                                page.title(),
+                                page.title(),
+                                self.page == page,
+                                badge,
+                            )
+                            .clicked()
+                            {
+                                self.page = page;
+                            }
+                        }
+                    });
+
                 ui.spacing_mut().item_spacing.y = 2.0;
                 // vino-ui's brand: the window bar's row is centred on it.
                 let brand = ui
@@ -670,32 +718,36 @@ impl SettingsWindow {
                         "brand",
                     );
                 }
-                ui.add_space(14.0);
-                a11y::tab_list(ui, "Pages");
-                for page in Page::ALL {
-                    if page == Page::You {
-                        hairline_above_your_own_settings(ui, p);
-                    }
-                    if widgets::nav_item(
-                        ui,
-                        page.icon(),
-                        page.title(),
-                        page.title(),
-                        self.page == page,
-                        None,
-                    )
-                    .clicked()
-                    {
-                        self.page = page;
-                    }
-                }
-                ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-                    ui.add_space(2.0);
-                    ui.horizontal(|ui| {
-                        ui.add_space(4.0);
-                        self.status_chip(ui);
-                    });
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.add_space(4.0);
+                    self.status_chip(ui);
                 });
+                ui.add_space(10.0);
+                egui::ScrollArea::vertical()
+                    .id_salt("sidebar-nav")
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        a11y::tab_list(ui, "Pages");
+                        for page in Page::MAIN {
+                            if page == Page::You {
+                                hairline_above_your_own_settings(ui, p);
+                            }
+                            if widgets::nav_item(
+                                ui,
+                                page.icon(),
+                                page.title(),
+                                page.title(),
+                                self.page == page,
+                                None,
+                            )
+                            .clicked()
+                            {
+                                self.page = page;
+                            }
+                        }
+                    });
                 widgets::panel_rule(ui, widgets::Edge::Left);
             });
     }
