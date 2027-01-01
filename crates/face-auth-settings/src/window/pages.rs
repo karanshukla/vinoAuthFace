@@ -177,7 +177,7 @@ impl SettingsWindow {
         let mut start = None;
         widgets::group(ui, |ui| {
             let (kind, text) = match self.enrolled {
-                Some(true) => (ChipKind::Ok, "Enrolled"),
+                Some(true) => (ChipKind::Neutral, "Enrolled"),
                 Some(false) => (ChipKind::Warn, "Not enrolled"),
                 None => (ChipKind::Neutral, "Unknown"),
             };
@@ -213,15 +213,16 @@ impl SettingsWindow {
                     }
                 });
             } else {
-                Row::new("Enrol")
-                    .show(ui, |ui, _| {
-                        if ui
-                            .add_enabled(self.helper, Button::primary("Start"))
-                            .clicked()
-                        {
-                            start = Some(false);
-                        }
-                    });
+                let start_button = if self.apply_bar_visible() {
+                    Button::tonal("Start")
+                } else {
+                    Button::primary("Start")
+                };
+                Row::new("Enrol").show(ui, |ui, _| {
+                    if ui.add_enabled(self.helper, start_button).clicked() {
+                        start = Some(false);
+                    }
+                });
             }
             if enrolled {
                 Row::new("Add poses")

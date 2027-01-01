@@ -474,9 +474,14 @@ impl SettingsWindow {
                 &plural(changes, "unsaved change", "unsaved changes"),
             )
         } else {
-            widgets::chip(ui, ChipKind::Ok, "Saved")
+            widgets::chip(ui, ChipKind::Neutral, "Saved")
         };
         a11y::live(&shown);
+    }
+
+    pub(super) fn apply_bar_visible(&self) -> bool {
+        !self.system.changes().is_empty()
+            || self.apply.lock().unwrap_or_else(|e| e.into_inner()).running
     }
 
     fn apply_bar(&mut self, ui: &mut egui::Ui) {
@@ -484,7 +489,7 @@ impl SettingsWindow {
         let changes = self.system.changes().len();
         let valid = FaceAuthConfig::parse_system(&self.system.text);
         let (text, can) = if running {
-            ("Authenticating…".to_string(), false)
+            ("Authenticating…".to_string(), true)
         } else if !self.helper {
             ("System helper is not installed.".into(), false)
         } else if let Err(e) = &valid {
@@ -502,7 +507,9 @@ impl SettingsWindow {
         if ui.available_width() >= 460.0 {
             ui.horizontal(|ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    apply = ui.add_enabled(can, Button::primary("Apply…")).clicked();
+                    apply = ui
+                        .add_enabled(can, Button::primary("Apply…").busy(running))
+                        .clicked();
                     discard = ui.add_enabled(!running, Button::ghost("Discard")).clicked();
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         let clip = ui.max_rect().intersect(ui.clip_rect());
@@ -515,7 +522,9 @@ impl SettingsWindow {
             ui.horizontal_wrapped(draw_text);
             ui.horizontal_wrapped(|ui| {
                 discard = ui.add_enabled(!running, Button::ghost("Discard")).clicked();
-                apply = ui.add_enabled(can, Button::primary("Apply…")).clicked();
+                apply = ui
+                    .add_enabled(can, Button::primary("Apply…").busy(running))
+                    .clicked();
             });
         }
         if apply {
@@ -543,7 +552,11 @@ impl SettingsWindow {
         let header = theme::header(ctx, self.kde_header.as_ref(), focused);
         let window = ctx.content_rect().width();
         let wide = window >= widgets::SIDEBAR_FROM;
-        let inset = widgets::content_inset(window);
+        let inset = if wide {
+            widgets::page_inset(window)
+        } else {
+            widgets::content_inset(window)
+        };
 
         if wide {
             self.sidebar(root, p, window);
@@ -551,7 +564,7 @@ impl SettingsWindow {
             self.top_bar(root, p, header, inset);
         }
 
-        let waiting = !self.system.changes().is_empty() || self.apply.lock().unwrap_or_else(|e| e.into_inner()).running;
+        let waiting = self.apply_bar_visible();
         if waiting {
             let bar = egui::Panel::bottom("apply")
                 .show_separator_line(false)
