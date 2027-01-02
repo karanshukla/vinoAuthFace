@@ -3,6 +3,12 @@
 Releases are numbered consecutively (v2, v3, ...). GitHub's release pages list
 the pull requests in each one; this file says what changed for you.
 
+## [v24] - 2027-01-02
+
+- **Model paths in the settings window have a Copy button.** They used to look like text boxes you could type in.
+- **Hint text and switches in the settings window are easier to see,** in light and dark.
+- **Another program on your computer can no longer hang the tray's D-Bus service** ([RUSTSEC-2026-0752](https://rustsec.org/advisories/RUSTSEC-2026-0752)).
+
 ## [v23] - 2026-12-30
 
 - **Update reminders are off until you turn them on.** The tray used to check GitHub every day by default. Turn on Remind me about updates in Settings, or set `update_check = true`; if you already set it, nothing changes. There's one notification per release, and installing still asks for your password.
