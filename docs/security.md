@@ -30,8 +30,8 @@ TPM sealing is off by default. Set `seal_embeddings = true` in `/etc/face-auth.t
 
 ## Presentation attacks (something held up to the real camera)
 
-- **Phone and monitor screens:** OLED and LCD displays emit almost no near-IR light, so screens produce no usable face signal.
-- **Colour printed photos:** Colour inkjet ink reflects poorly under active near-IR illumination, so ordinary printed photos score below the match threshold.
+- **Phone and monitor screens:** OLED and LCD displays emit almost no near-IR light, so screens produce no usable face signal. 100 attempts with a phone screen gave zero face detections.
+- **Colour printed photos:** Colour inkjet ink reflects poorly under active near-IR illumination, so ordinary printed photos score below the match threshold. In a November 2026 check on a real IR camera (one person, `r50`), a colour inkjet print scored 0.18 to 0.29 and a live face 0.70 to 0.83, against a threshold of 0.6 ([#237](https://github.com/karanshukla/vinoAuthFace/pull/237)).
 - **Motion liveness:** By default, a match requires facial motion within `liveness.window_ms` (default 1 second) across frames matching the enrolled face, preventing rigid photos or someone else's prior movement from passing. `liveness.grace_ms` (default 4 seconds) extends the scan once if a face matches while waiting for motion.
 - **Hand-moved photo detection (opt-in):** Setting `liveness.residual_motion_threshold` requires non-rigid movement (like blinking or head turning) rather than uniform rigid motion. It is off by default because still users may not blink within a short scan.
 - **Out of scope:** There is no depth sensing, so a realistic 3D mask or a hand-moved IR-printed capture remains out of scope (an industry-wide limitation of 2D IR systems; keep your password as the primary security boundary).
@@ -52,6 +52,15 @@ TPM sealing is off by default. Set `seal_embeddings = true` in `/etc/face-auth.t
 - **Integrity:** Model checksums are verified on install and by `vinoauthface doctor` (not re-hashed on every scan). Releases are verified against `SHA256SUMS`.
 
 ## Match accuracy against strangers
+
+Both models were benchmarked in November 2026 on the [CBSR NIR Face](https://huggingface.co/datasets/EricJaebeom/CBSR-NIR-Face) dataset (197 people, 3,940 near-IR images). Every image went through the same pipeline as a live scan, then was compared with every other: 37,430 same-person pairs and 7,722,000 different-person pairs. At `threshold = 0.6`:
+
+| | `mbf` | `r50` | Windows Hello requirement |
+|---|---|---|---|
+| Strangers accepted (FAR) | 4 pairs (1 in 1.9 million) | 0 of 7.7 million | under 1 in 100,000 |
+| Same person accepted (TAR) | 95.8% | 99.1% | over 95% |
+
+The last column is Microsoft's published [biometric requirement](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/windows-hello-biometric-requirements), not a test of Windows Hello, and vinoAuthFace isn't certified against it. CBSR used a different camera from your laptop's. IDs 19 and 101 look like the same person, so they aren't counted as strangers.
 
 The default `threshold = 0.6` sits between genuine user matches and impostor/2D-replay scores. `r50` provides a wider margin between genuine and stranger distributions than `mbf` (see [configuration.md](configuration.md#recognition-model-mbf-vs-r50)).
 
